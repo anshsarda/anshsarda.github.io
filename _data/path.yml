@@ -1,0 +1,34 @@
+# The path page, newest first. Taken from the resume in assets/files.
+- when: 06/2026
+  what: B.S. in cognitive and behavioral neuroscience
+  where: UC San Diego
+
+- when: 09/2024 –
+  what: Undergraduate research assistant
+  where: Telese Lab, UCSD Department of Psychiatry
+  note: Tracking addiction behavior in mice with pose estimation, and analyzing fiber photometry recordings of their brain activity.
+
+- when: 07/2024 – 09/2024
+  what: IBM Data Science certificate
+  where: Coursera
+
+- when: 04/2024 –
+  what: Rec experience assistant
+  where: UCSD Recreation
+
+- when: 08/2023 – 09/2024
+  what: EMT instructor
+  where: LBJ Fire Academy, Austin
+  note: Taught emergency medicine to more than 25 high school students.
+
+- when: 05/2022 – 06/2023
+  what: Front desk assistant
+  where: St. David’s HealthCare, Austin
+
+- when: 12/2021 – 08/2022
+  what: Food service worker
+  where: Chipotle, Austin
+
+- when: 08/2021 – 06/2023
+  what: EMT certification
+  where: LBJ Fire Academy, Austin

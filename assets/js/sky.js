@@ -1,0 +1,263 @@
+// The sky behind every page: a gradient drawn in a few flat colors with an
+// ordered dither, plus stars. It is a plain script that runs before the page is
+// painted, so moving between pages never flashes an empty background.
+(() => {
+  const canvas = document.getElementById('sky');
+  const context = canvas.getContext('2d', { alpha: false });
+  const root = document.documentElement;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const MAX_CELLS = 130_000; // bigger pixels on huge screens instead of more work
+
+  // From the bottom of the sky to the top. The last step only appears under the pointer.
+  const PALETTES = {
+    night: ['#000000', '#0e0419', '#1d0832', '#2c0c4b', '#3a1063', '#4d1c7e'],
+    day: ['#f4ecd8', '#efe5d9', '#e9dcdb', '#e2d2df', '#d9c6e4', '#cbb2e2'],
+  };
+  const STARS = { bright: '#f4ecd8', dim: '#8d7a9d' };
+  const TOP = 4; // the step the gradient starts from
+
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const pack = ([r, g, b]) => (255 << 24) | (b << 16) | (g << 8) | r;
+  const colors = Object.fromEntries(Object.entries(PALETTES).map(([name, list]) => [name, list.map((hex) => pack(rgb(hex)))]));
+  const bright = pack(rgb(STARS.bright));
+  const dim = pack(rgb(STARS.dim));
+
+  // The 8 by 8 Bayer matrix: an even spread of thresholds between 0 and 1.
+  const bayer = new Float32Array(64);
+  for (let y = 0; y < 8; y++) {
+    for (let x = 0; x < 8; x++) {
+      let value = 0;
+      for (let bit = 0; bit < 3; bit++) {
+        const a = (x >> bit) & 1;
+        const b = (y >> bit) & 1;
+        value += (((a ^ b) << 1) | b) << (2 * (2 - bit));
+      }
+      bayer[y * 8 + x] = (value + 0.5) / 64;
+    }
+  }
+
+  // The same stars on every page and every visit.
+  function random(seed) {
+    let state = seed;
+    return () => {
+      state = (state + 0x6d2b79f5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  let cell = 4;
+  let width = 0;
+  let height = 0;
+  let image;
+  let pixels;
+  let stars = [];
+  let placed = [];
+  try { placed = JSON.parse(localStorage.getItem('stars')) || []; } catch { /* none yet */ }
+
+  let sky = root.dataset.sky === 'day' ? 'day' : 'night';
+  let change = null; // { from, x, y, start } while one sky wipes over the other
+  let meteor = null;
+  let nextMeteor = performance.now() + 6000;
+  const pointer = { x: 0, y: 0, toX: 0, toY: 0, glow: 0, toGlow: 0 };
+
+  function resize() {
+    const w = innerWidth;
+    const h = innerHeight;
+    cell = Math.max(3, Math.ceil(Math.sqrt((w * h) / MAX_CELLS)));
+    width = Math.ceil(w / cell);
+    height = Math.ceil(h / cell);
+    canvas.width = width;
+    canvas.height = height;
+    canvas.style.width = `${width * cell}px`;
+    canvas.style.height = `${height * cell}px`;
+    image = context.createImageData(width, height);
+    pixels = new Uint32Array(image.data.buffer);
+
+    const next = random(7);
+    stars = Array.from({ length: Math.round((w * h) / 11_000) }, () => {
+      const x = next();
+      const margin = w > 900 && (x < 0.23 || x > 0.77);
+      return {
+        x,
+        y: next() ** 1.25, // thinner towards the horizon
+        // Smaller and fainter towards the middle, where the page is.
+        size: next() > (margin ? 0.8 : 0.97) ? 1 : 0,
+        faint: next() > (margin ? 0.55 : 0.2),
+        beat: 0.4 + next() * 1.1,
+        shift: next() * 6.283,
+      };
+    });
+    paint(performance.now());
+  }
+
+  // Stars stay out from behind words, where they would read as stray dots.
+  const WORDS = '.site-main :is(p, h1, h2, h3, a, li, button, label, input, figure, .rack, .life canvas), .crumbs, .find';
+  let words = [];
+  function findWords() {
+    words = [];
+    for (const element of document.querySelectorAll(WORDS)) {
+      const box = element.getBoundingClientRect();
+      if (box.width && box.bottom > 0 && box.top < innerHeight) {
+        words.push([box.left / cell - 3, box.top / cell - 3, box.right / cell + 2, box.bottom / cell + 2]);
+      }
+    }
+  }
+  const covered = (x, y) => words.some(([left, top, right, bottom]) => x > left && x < right && y > top && y < bottom);
+
+  function dot(x, y, color) {
+    if (x >= 0 && x < width && y >= 0 && y < height) pixels[y * width + x] = color;
+  }
+
+  function paint(now) {
+    const seconds = still.matches ? 0 : Date.now() / 1000;
+    const drift = seconds * 0.05;
+    const to = colors[sky];
+    const from = change && colors[change.from];
+    const reach = change ? ((now - change.start) / 900) ** 1.6 * Math.hypot(width, height) * 1.15 : 0;
+    const glowSize = 130 / cell;
+    const px = pointer.x / cell;
+    const py = pointer.y / cell;
+
+    // Slow clouds: a few waves of different sizes, worked out per block of 4.
+    const size = cell / 400;
+    for (let y = 0; y < height; y++) {
+      const base = (1 - y / height) * TOP;
+      const cloudy = Math.min(1, (1 - y / height) * 1.6);
+      const row = (y & 7) * 8;
+      const dy = y - py;
+      const v = y * size;
+      let cloud = 0;
+      for (let x = 0; x < width; x++) {
+        if ((x & 3) === 0) {
+          const u = x * size;
+          cloud = (Math.sin(u * 1.7 + v * 2.3 + drift) + Math.sin(u * 3.1 - v * 4.7 - drift * 1.4 + 2) * 0.6
+            + Math.sin(u * 6.3 + v * 5.1 + drift * 0.8 + 4) * 0.35) * 0.5 * cloudy;
+        }
+        let level = base + cloud;
+        if (pointer.glow > 0.01) {
+          const near = 1 - Math.hypot(x - px, dy) / glowSize;
+          if (near > 0) level += near * near * 2.2 * pointer.glow;
+        }
+        const grain = bayer[row + (x & 7)];
+        const step = Math.max(0, Math.min(5, Math.floor(level + grain)));
+        let palette = to;
+        if (from && Math.hypot(x - change.x, y - change.y) + grain * 26 > reach) palette = from;
+        pixels[y * width + x] = palette[step];
+      }
+    }
+
+    if (sky === 'night' || change) {
+      // During a change the stars belong to whichever part is still night.
+      const isNight = (x, y) => {
+        if (!change) return true;
+        const passed = Math.hypot(x - change.x, y - change.y) < reach;
+        return passed === (sky === 'night');
+      };
+      findWords();
+      for (const star of stars) {
+        const x = Math.floor(star.x * width);
+        const y = Math.floor(star.y * height);
+        const pulse = still.matches ? 1 : Math.sin(seconds * star.beat + star.shift);
+        if (pulse < -0.8 || !isNight(x, y) || covered(x, y)) continue;
+        dot(x, y, star.faint ? dim : bright);
+        if (star.size && pulse > -0.2) plus(x, y, 1, dim);
+      }
+      for (const star of placed) {
+        const x = Math.floor(star[0] * width);
+        const y = Math.floor(star[1] * height);
+        if (!isNight(x, y) || covered(x, y)) continue;
+        const pulse = still.matches ? 1 : Math.sin(seconds * 1.3 + star[0] * 40);
+        dot(x, y, bright);
+        plus(x, y, 1, bright);
+        if (pulse > 0) plus(x, y, 2, dim);
+      }
+      if (meteor) {
+        const gone = (now - meteor.start) / 1000;
+        const head = gone * 110;
+        for (let i = 0; i < 16; i++) {
+          const along = head - i;
+          if (along > 0 && along < 64) dot(Math.round(meteor.x - along), Math.round(meteor.y + along / 2), i < 5 ? bright : dim);
+        }
+        if (head > 80) meteor = null;
+      }
+    }
+    context.putImageData(image, 0, 0);
+  }
+
+  function plus(x, y, far, color) {
+    dot(x - far, y, color);
+    dot(x + far, y, color);
+    dot(x, y - far, color);
+    dot(x, y + far, color);
+  }
+
+  let last = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (document.hidden) return;
+    const moving = Math.abs(pointer.toX - pointer.x) + Math.abs(pointer.toY - pointer.y) > 1
+      || Math.abs(pointer.toGlow - pointer.glow) > 0.01;
+    const busy = change || (!still.matches && (moving || meteor));
+    if (still.matches && !busy) return;
+    if (now - last < (busy ? 30 : 110)) return;
+    const pace = 1 - Math.exp(-Math.min(200, now - last) / 110);
+    last = now;
+    pointer.x += (pointer.toX - pointer.x) * pace;
+    pointer.y += (pointer.toY - pointer.y) * pace;
+    pointer.glow += (pointer.toGlow - pointer.glow) * pace;
+    if (now > nextMeteor) {
+      if (sky === 'night') meteor = { x: width * (0.3 + Math.random() * 0.7), y: height * Math.random() * 0.4, start: now };
+      nextMeteor = now + 14_000 + Math.random() * 20_000;
+    }
+    if (change && now - change.start > 1000) change = null;
+    paint(now);
+  }
+
+  addEventListener('resize', resize);
+  if (matchMedia('(hover: hover)').matches) {
+    addEventListener('pointermove', (event) => {
+      if (!pointer.toGlow && pointer.glow < 0.05) {
+        pointer.x = event.clientX;
+        pointer.y = event.clientY;
+      }
+      pointer.toX = event.clientX;
+      pointer.toY = event.clientY;
+      pointer.toGlow = 1;
+    }, { passive: true });
+    root.addEventListener('pointerleave', () => { pointer.toGlow = 0; });
+  }
+
+  window.sky = {
+    get now() { return sky; },
+    // Wipes to the other sky, outwards from a point on the screen.
+    set(next, x, y) {
+      if (next === sky) return;
+      change = still.matches ? null : { from: sky, x: x / cell, y: y / cell, start: performance.now() };
+      sky = next;
+      paint(performance.now());
+    },
+    // Leaves a star where someone clicked. Kept in their browser, oldest dropped first.
+    place(x, y) {
+      placed = [...placed, [x / innerWidth, y / innerHeight].map((n) => Number(n.toFixed(4)))].slice(-80);
+      try { localStorage.setItem('stars', JSON.stringify(placed)); } catch { /* only for this page, then */ }
+      paint(performance.now());
+    },
+    clear() {
+      placed = [];
+      try { localStorage.removeItem('stars'); } catch { /* nothing was kept */ }
+      paint(performance.now());
+    },
+    get placed() { return placed.length; },
+  };
+
+  resize();
+  requestAnimationFrame(frame);
+  if (still.matches) {
+    // Nothing else repaints a still sky once there are words to avoid.
+    const settle = () => paint(performance.now());
+    addEventListener('load', settle);
+    addEventListener('scroll', settle, { passive: true });
+  }
+})();

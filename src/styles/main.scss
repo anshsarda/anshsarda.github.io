@@ -1,7 +1,8 @@
+// Order matters: _tokens holds the colors, type and mixins the rest are made from.
 @import "lib/normalize";
 
-@import "vars";
+@import "tokens";
 @import "base";
-@import "nav";
-@import "musings";
+@import "frame";
+@import "pages";
 @import "outfits";

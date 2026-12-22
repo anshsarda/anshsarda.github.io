@@ -1,11 +1,22 @@
 ---
 layout: default
 nav: home
-home: true
 title: Home
 permalink: /
+scripts: [name]
 ---
+<h1 class="name" id="name" aria-label="{{ site.username }}"><span>{{ site.username | replace: " ", "</span> <span>" }}</span></h1>
 
-<div class="top-links"><a href="https://www.linkedin.com/in/asarda5/" target="_blank" rel="noopener">linkedin</a> • <a href="{{ "/assets/files/AnshSardaResume.pdf" | prepend: site.baseurl }}" target="_blank" rel="noopener">resume</a></div>
+{% comment %} An introduction can go here, as plain text. {% endcomment %}
 
-*(home text goes here)*
+<ul class="elsewhere">
+  <li><a href="{{ site.linkedin }}" target="_blank" rel="noopener">linkedin</a></li>
+  <li><a href="{{ site.resume | relative_url }}" target="_blank" rel="noopener">resume</a></li>
+  <li><a href="mailto:{{ site.email }}">email</a></li>
+</ul>
+
+{% assign posts = site.musings | sort: "date" | reverse | slice: 0, 3 %}
+<section class="recents">
+  <h2 class="label">recents</h2>
+  {% include entries.html posts=posts topics=true %}
+</section>

@@ -2,16 +2,38 @@
 <html lang="en">
 {% include head.html %}
 <body>
-<div class="site-shell">
-  <header class="site-header">
-    <h1>{{ site.username }}</h1>
-  </header>
+<canvas class="sky" id="sky" aria-hidden="true"></canvas>
+<script src="{{ "/assets/js/sky.js" | relative_url }}"></script>
+<a class="skip" href="#main">skip to the page</a>
 
-  <main class="site-main">
+<div class="site-shell">
+  {% include header.html %}
+
+  <main class="site-main" id="main" tabindex="-1">
+    {% if page.nav != "home" and page.collection != "musings" %}<h1 class="hidden">{{ page.title | downcase }}</h1>{% endif %}
     {{ content }}
   </main>
 
   {% include footer.html %}
 </div>
+
+{% capture places %}[
+{% for topic in site.data.topics %}{"title": "{{ topic }}", "kind": "musings", "url": "{{ "/musings/" | append: topic | append: "/" | relative_url }}"},{% endfor %}
+{"title": "papers", "kind": "cool", "url": "{{ "/cool/papers/" | relative_url }}"},
+{"title": "life", "kind": "cool", "url": "{{ "/cool/life/" | relative_url }}"},
+{"title": "other", "kind": "cool", "url": "{{ "/cool/other/" | relative_url }}"},
+{"title": "resume", "kind": "elsewhere", "url": "{{ site.resume | relative_url }}"},
+{"title": "linkedin", "kind": "elsewhere", "url": "{{ site.linkedin }}"},
+{"title": "email", "kind": "elsewhere", "url": "mailto:{{ site.email }}"}
+]{% endcapture %}
+<dialog class="finder" id="finder" aria-label="search" data-places="{{ places | strip_newlines | escape }}" data-index="{{ "/search.json" | relative_url }}">
+  <input type="text" id="finder-input" role="combobox" aria-expanded="true" aria-controls="finder-list" aria-autocomplete="list" aria-label="search" placeholder="where to?" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <ul id="finder-list" role="listbox" aria-label="results"></ul>
+  <p class="finder-none" id="finder-none" role="status"></p>
+</dialog>
+
+<script type="module" src="{{ "/assets/js/site.js" | relative_url }}"></script>
+{% for name in page.scripts %}<script type="module" src="{{ "/assets/js/" | append: name | append: ".js" | relative_url }}"></script>
+{% endfor %}
 </body>
 </html>

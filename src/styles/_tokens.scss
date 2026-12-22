@@ -1,0 +1,119 @@
+@font-face {
+  font-family: "Departure Mono";
+  src: url("../fonts/departure-mono.woff2") format("woff2");
+  font-display: swap;
+}
+
+// Registered as colors so that they can fade when the sky changes.
+@property --ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f4ecd8;
+}
+
+@property --faint {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f4ecd8;
+}
+
+@property --ground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #000;
+}
+
+:root {
+  --ink: #f4ecd8;
+  --faint: rgba(244, 236, 216, 0.68);
+  --line: rgba(244, 236, 216, 0.3);
+  --wash: rgba(244, 236, 216, 0.09);
+  --top: #3a1063;
+  --ground: #000;
+  --panel: #150525;
+
+  --text: Helvetica, Arial, sans-serif;
+  // Drawn on an 11 pixel grid, so it is sharpest at multiples of 5.5px.
+  --pixel: "Departure Mono", ui-monospace, Menlo, monospace;
+
+  --side: 25vw;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+:root[data-sky="day"] {
+  --ink: #2b0a4d;
+  --faint: rgba(43, 10, 77, 0.76);
+  --line: rgba(43, 10, 77, 0.32);
+  --wash: rgba(43, 10, 77, 0.08);
+  --top: #d9c6e4;
+  --ground: #f4ecd8;
+  --panel: #fbf6ea;
+}
+
+@media (max-width: 900px) {
+  :root {
+    --side: clamp(1.25rem, 6vw, 3.5rem);
+  }
+}
+
+// The four-pointed star that marks where you are.
+@mixin star($size) {
+  content: "";
+  width: $size;
+  height: $size;
+  background: currentColor;
+  clip-path: polygon(
+    42.86% 0, 57.14% 0, 57.14% 28.57%, 71.43% 28.57%, 71.43% 42.86%, 100% 42.86%,
+    100% 57.14%, 71.43% 57.14%, 71.43% 71.43%, 57.14% 71.43%, 57.14% 100%, 42.86% 100%,
+    42.86% 71.43%, 28.57% 71.43%, 28.57% 57.14%, 0 57.14%, 0 42.86%, 28.57% 42.86%,
+    28.57% 28.57%, 42.86% 28.57%
+  );
+}
+
+// A row of square dots, spaced like pixels.
+@mixin dots($color: var(--line)) {
+  background: repeating-linear-gradient(90deg, $color 0 2px, transparent 2px 6px) 0 100% / 100% 2px no-repeat;
+}
+
+// Square buttons that fill in under the pointer.
+@mixin button {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--pixel);
+  font-size: 13.75px;
+  line-height: 1.4;
+  text-transform: lowercase;
+  transition: background-color 0.15s steps(3), color 0.15s steps(3);
+
+  &:hover:not(:disabled) {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--ground);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+}
+
+// The same buttons where they should read as words.
+@mixin word-button {
+  border-color: transparent;
+  color: var(--faint);
+  padding-left: 0;
+  padding-right: 0;
+
+  &:hover:not(:disabled) {
+    border-color: transparent;
+    background: none;
+    color: var(--ink);
+  }
+}

@@ -1,10 +1,31 @@
+{% assign sparkle = "⋆˚☆˖°⋆｡° ✮˖ ࣪ ⊹⋆.˚" %}
+{% if page.nav == "home" %}{% assign tab = site.username %}{% else %}{% assign tab = page.title | downcase %}{% endif %}
+{% assign about = page.description | default: site.description | strip_html | strip_newlines | truncate: 160 %}
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ tab | escape }} {{ sparkle }}</title>
+  <meta name="description" content="{{ about | escape }}">
+  <link rel="canonical" href="{{ page.url | absolute_url }}">
+  {% if page.noindex %}<meta name="robots" content="noindex">{% endif %}
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#3a1063">
 
-  <title>⋆˚☆˖°⋆｡° ✮˖ ࣪ ⊹⋆.˚ ⋆˚☆˖°⋆｡° ✮˖ ࣪ ⊹⋆.˚</title>
-  <meta name="description" content="{% if page.description %}{{ page.description | strip_html | strip_newlines | truncate: 160 }}{% else %}{{ site.description }}{% endif %}">
+  <meta property="og:type" content="{% if page.collection == "musings" %}article{% else %}website{% endif %}">
+  <meta property="og:title" content="{% if page.nav == "home" %}{{ site.title }}{% else %}{{ page.title | escape }} · {{ site.title }}{% endif %}">
+  <meta property="og:description" content="{{ about | escape }}">
+  <meta property="og:url" content="{{ page.url | absolute_url }}">
+  <meta property="og:image" content="{{ "/assets/img/card.png" | absolute_url }}">
+  <meta name="twitter:card" content="summary_large_image">
 
-  <link rel="stylesheet" href="{{ "/assets/css/main.css" | prepend: site.baseurl }}">
+  <link rel="icon" href="{{ "/assets/img/icon.svg" | relative_url }}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{{ "/assets/img/icon.png" | relative_url }}">
+  <link rel="alternate" type="application/atom+xml" title="{{ site.title }}: musings" href="{{ "/feed.xml" | relative_url }}">
+  <link rel="preload" href="{{ "/assets/fonts/departure-mono.woff2" | relative_url }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ "/assets/css/main.css" | relative_url }}">
+  <script>
+    // Before anything is drawn, so a visitor who chose day never sees a flash of night.
+    document.documentElement.classList.add('js');
+    try { if (localStorage.getItem('sky') === 'day') document.documentElement.dataset.sky = 'day'; } catch {}
+  </script>
 </head>

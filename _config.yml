@@ -1,23 +1,31 @@
 # Site settings
 title: Ansh Sarda
 description: The personal site of Ansh Sarda.
+url: https://anshsarda.github.io
 
 # User settings
 username: ansh sarda
 email: anshsarda@outlook.com
-
-# Google-analytics
-google-analytics:
-  id: ""
+linkedin: https://www.linkedin.com/in/asarda5/
+resume: /assets/files/AnshSardaResume.pdf
 
 # Address of the private service behind the outfits tab, printed by
 # `npm run deploy` in worker/. Not a secret: the service checks the password.
 outfits_service: "https://outfits.outfits-service.workers.dev"
 
-exclude: ['package.json', 'src', 'node_modules', 'worker', 'tests']
+exclude: ['package.json', 'package-lock.json', 'Gemfile', 'Gemfile.lock', 'README.md', 'src', 'node_modules', 'worker', 'tests']
 
 collections:
   musings:
     output: true
     permalink: /musings/:path/
 
+# So an entry only needs a title, a topic and a date.
+defaults:
+  - scope: { path: "", type: musings }
+    values: { layout: post, nav: musings }
+  - scope: { path: assets/files }
+    values: { sitemap: false }
+
+plugins:
+  - jekyll-sitemap

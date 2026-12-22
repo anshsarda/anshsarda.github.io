@@ -1,10 +1,10 @@
 <footer class="site-footer">
-  <ul class="links">
-    <li><a href="{{ "/" | prepend: site.baseurl }}"{% if page.nav == "home" %} class="current"{% endif %}>home</a></li>
-    <li><a href="{{ "/musings/" | prepend: site.baseurl }}"{% if page.nav == "musings" %} class="current"{% endif %}>musings</a></li>
-    <li><a href="{{ "/path/" | prepend: site.baseurl }}"{% if page.nav == "path" %} class="current"{% endif %}>path</a></li>
-    <li><a href="{{ "/contact/" | prepend: site.baseurl }}"{% if page.nav == "contact" %} class="current"{% endif %}>contact</a></li>
-    <li><a href="{{ "/cool/" | prepend: site.baseurl }}"{% if page.nav == "cool" %} class="current"{% endif %}>cool</a></li>
-    <li><a href="{{ "/outfits/" | prepend: site.baseurl }}"{% if page.nav == "outfits" %} class="current"{% endif %}>outfits</a></li>
-  </ul>
+  <nav aria-label="main">
+    <ul class="links">
+      {% for name in site.data.nav %}
+      {% if name == "home" %}{% assign href = "/" %}{% else %}{% capture href %}/{{ name }}/{% endcapture %}{% endif %}
+      <li><a href="{{ href | relative_url }}"{% if page.nav == name %} class="current" aria-current="{% if page.url == href %}page{% else %}true{% endif %}"{% endif %}>{{ name }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
 </footer>

@@ -4,7 +4,8 @@ nav: cool
 title: Cool
 permalink: /cool/
 ---
-
-<div class="top-links"><a href="{{ "/cool/papers/" | prepend: site.baseurl }}">papers</a> • <a href="{{ "/cool/other/" | prepend: site.baseurl }}">other</a></div>
-
-*(cool text goes here)*
+<ul class="doors">
+  <li><a href="{{ "/cool/papers/" | relative_url }}">papers</a></li>
+  <li><a href="{{ "/cool/life/" | relative_url }}">life</a></li>
+  <li><a href="{{ "/cool/other/" | relative_url }}">other</a></li>
+</ul>

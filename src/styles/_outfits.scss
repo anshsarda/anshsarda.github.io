@@ -1,5 +1,5 @@
-$line: rgba($cream, 0.4);
-$faint: rgba($cream, 0.6);
+$line: var(--line);
+$faint: var(--faint);
 
 .outfits {
   [hidden] {
@@ -10,14 +10,12 @@ $faint: rgba($cream, 0.6);
     text-align: left;
   }
 
-  button,
   input,
   select {
-    color: $cream;
-    font-size: 0.85rem;
+    color: var(--ink);
+    font-size: 0.9rem;
   }
 
-  button,
   input[type="text"],
   input[type="password"],
   select {
@@ -28,38 +26,15 @@ $faint: rgba($cream, 0.6);
   }
 
   button {
-    cursor: pointer;
-    text-transform: lowercase;
-
-    &:hover {
-      border-color: $cream;
-    }
-
-    &:disabled {
-      cursor: default;
-      opacity: 0.45;
-    }
+    @include button;
   }
 
   button.quiet {
-    border-color: transparent;
-    color: $faint;
-    padding-left: 0;
-    padding-right: 0;
-
-    &:hover {
-      color: $cream;
-      text-decoration: underline;
-    }
-  }
-
-  :focus-visible {
-    outline: 1px solid $cream;
-    outline-offset: 3px;
+    @include word-button;
   }
 
   option {
-    background: $purple-top;
+    background: var(--panel);
   }
 }
 
@@ -81,7 +56,8 @@ $faint: rgba($cream, 0.6);
 .outfits .rack-name {
   margin: 0;
   color: $faint;
-  font-size: 0.85rem;
+  font-family: var(--pixel);
+  font-size: 13.75px;
 }
 
 .outfits .status:not(:empty) {
@@ -90,7 +66,7 @@ $faint: rgba($cream, 0.6);
 
 .weather a {
   color: inherit;
-  text-decoration: underline;
+  white-space: nowrap;
 }
 
 .outfits .actions {
@@ -122,24 +98,18 @@ $faint: rgba($cream, 0.6);
 
 /* the rack */
 
-.filters {
+.outfits .filters {
   display: flex;
   flex-wrap: wrap;
   gap: 0.3rem 1.1rem;
   margin-top: 1.25rem;
 
   button {
-    border: 0;
-    padding: 0.2rem 0;
-    color: $faint;
-
-    &:hover,
-    &[aria-pressed="true"] {
-      color: $cream;
-    }
+    @include word-button;
 
     &[aria-pressed="true"] {
-      font-weight: 700;
+      @include dots(currentColor);
+      color: var(--ink);
     }
   }
 }
@@ -157,7 +127,7 @@ $faint: rgba($cream, 0.6);
   scrollbar-width: none;
   cursor: grab;
   // The rail. It stays put while the clothes slide along it.
-  background: linear-gradient($cream, $cream) 0 1.1rem / 100% 2px no-repeat;
+  background: linear-gradient(var(--ink), var(--ink)) 0 1.1rem / 100% 2px no-repeat;
 
   &::-webkit-scrollbar {
     display: none;
@@ -183,7 +153,7 @@ $faint: rgba($cream, 0.6);
   }
 }
 
-.outfits .hung {
+.outfits .rack .hung {
   // --turn runs from -1 (left of centre) through 0 (facing you) to 1.
   --turn: 0;
   position: relative;
@@ -192,7 +162,9 @@ $faint: rgba($cream, 0.6);
   margin: 0 -2.9rem;
   padding: 0;
   border: 0;
+  background: none;
   cursor: inherit;
+  transform: none;
   scroll-snap-align: center;
 
   &:first-child {
@@ -203,11 +175,17 @@ $faint: rgba($cream, 0.6);
     margin-right: 0;
   }
 
+  &:hover,
+  &:active {
+    background: none;
+    transform: none;
+  }
+
   &:focus-visible {
     outline: none;
 
     img {
-      outline: 1px solid $cream;
+      outline: 1px solid var(--ink);
       outline-offset: 4px;
     }
   }
@@ -229,8 +207,9 @@ $faint: rgba($cream, 0.6);
     width: 8rem;
     margin-left: -4rem;
     fill: none;
-    stroke: $cream;
-    stroke-width: 1.5;
+    stroke: var(--ink);
+    stroke-width: 2;
+    shape-rendering: crispEdges;
   }
 
   img {
@@ -264,7 +243,7 @@ $faint: rgba($cream, 0.6);
 .outfits .rack-name {
   min-height: 1.3em;
   margin-top: 0.5rem;
-  color: $cream;
+  color: var(--ink);
   text-align: center;
 }
 
@@ -278,7 +257,7 @@ $faint: rgba($cream, 0.6);
   margin-top: 1.25rem;
 }
 
-.laid {
+.outfits .laid {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -296,15 +275,15 @@ $faint: rgba($cream, 0.6);
 
   figcaption {
     color: $faint;
-    font-size: 0.7rem;
+    font-size: 13.75px;
     text-align: center;
   }
 
   button {
-    border: 0;
+    @include word-button;
     padding: 0 0.2rem;
-    color: $cream;
-    font-size: 0.7rem;
+    border: 0;
+    color: var(--ink);
     text-decoration: underline;
   }
 }
@@ -318,7 +297,7 @@ $faint: rgba($cream, 0.6);
 
 .outfits .reason {
   margin-top: 0.75rem;
-  color: $cream;
+  color: var(--ink);
 }
 
 /* adding and editing a piece */
@@ -382,7 +361,7 @@ $faint: rgba($cream, 0.6);
 
   input[type="range"],
   input[type="checkbox"] {
-    accent-color: $cream;
+    accent-color: var(--ink);
   }
 
   .vibes {
@@ -397,35 +376,7 @@ $faint: rgba($cream, 0.6);
   }
 }
 
-/* This page can be taller than the screen, so its footer sits after the
-   content instead of floating over it. */
-.site-shell:has(.outfits) {
-  display: flex;
-  flex-direction: column;
-  min-height: calc(100vh - #{$page-margin * 2});
-
-  .site-footer {
-    position: static;
-    width: auto;
-    margin-top: auto;
-  }
-
-  .site-main {
-    margin-bottom: 2rem;
-  }
-}
-
-body:has(.outfits) {
-  padding-bottom: $page-margin;
-}
-
 @media (max-width: 760px) {
-  // Half the screen is too narrow for a rack, so the tab uses its full width.
-  .outfits {
-    width: calc(100vw - 2.5rem);
-    margin-left: calc(-25vw + 1.25rem);
-  }
-
   .outfits input,
   .outfits select {
     font-size: 1rem; // below this, iPhones zoom in on focus
@@ -452,4 +403,9 @@ body:has(.outfits) {
   .hung:active .hung-inner {
     transform: rotateY(calc(var(--turn) * -58deg));
   }
+}
+
+// Pale clothes would vanish into a pale sky.
+[data-sky="day"] :is(.hung, .laid, .editor-photo) img {
+  filter: drop-shadow(0 0 1px rgba(43, 10, 77, 0.55));
 }

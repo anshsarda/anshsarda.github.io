@@ -1,0 +1,20 @@
+{% assign parts = page.url | split: "/" %}
+<header class="site-header">
+  {% if page.nav != "home" %}
+  <nav class="crumbs" aria-label="you are here">
+    <a href="{{ "/" | relative_url }}">{{ site.username }}</a>
+    {% if page.nav and page.url != "/404.html" %}
+    {% assign trail = "" %}
+    {% for part in parts %}{% if part != "" and forloop.last == false %}
+    {% capture trail %}{{ trail }}/{{ part }}{% endcapture %}
+    <span aria-hidden="true">/</span> <a href="{{ trail | append: "/" | relative_url }}">{{ part }}</a>
+    {% endif %}{% endfor %}
+    {% if page.collection != "musings" %}<span aria-hidden="true">/</span> <span aria-current="page">{{ page.title | downcase }}</span>{% endif %}
+    {% endif %}
+  </nav>
+  {% endif %}
+  <div class="tools">
+    <button type="button" class="find" id="find" aria-haspopup="dialog" aria-keyshortcuts="/">search <kbd>/</kbd></button>
+    <button type="button" class="moon" id="moon" aria-label="switch between night and day"><canvas aria-hidden="true"></canvas><span class="moon-name" aria-hidden="true"></span></button>
+  </div>
+</header>

@@ -1,0 +1,6 @@
+<nav class="topics" aria-label="topics">
+  <a href="{{ "/musings/" | relative_url }}"{% unless page.topic %} class="current" aria-current="page"{% endunless %}>all</a>
+  {% for topic in site.data.topics %}
+  <a href="{{ "/musings/" | append: topic | append: "/" | relative_url }}"{% if page.topic == topic %} class="current" aria-current="page"{% endif %}>{{ topic }}</a>
+  {% endfor %}
+</nav>
