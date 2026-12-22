@@ -181,13 +181,18 @@
         if (pulse > 0) plus(x, y, 2, dim);
       }
       if (meteor) {
-        const gone = (now - meteor.start) / 1000;
-        const head = gone * 110;
-        for (let i = 0; i < 16; i++) {
-          const along = head - i;
-          if (along > 0 && along < 64) dot(Math.round(meteor.x - along), Math.round(meteor.y + along / 2), i < 5 ? bright : dim);
+        // Edge to edge in under two seconds, with a tail that thins out behind it.
+        const tail = Math.max(24, Math.round(width * 0.16));
+        const head = ((now - meteor.start) / 1700) * (width + tail);
+        for (let i = 0; i < tail; i++) {
+          const along = Math.floor(head) - i;
+          const x = meteor.way > 0 ? along : width - 1 - along;
+          const y = Math.round(meteor.y + (along / width) * meteor.drop);
+          if (!isNight(x, y) || i / tail > bayer[(y & 7) * 8 + (x & 7)] + 0.35) continue;
+          dot(x, y, i < tail * 0.35 ? bright : dim);
+          if (i === 1) plus(x, y, 1, bright);
         }
-        if (head > 80) meteor = null;
+        if (head > width + tail) meteor = null;
       }
     }
     context.putImageData(image, 0, 0);
@@ -273,7 +278,14 @@
     pointer.y += (pointer.toY - pointer.y) * pace;
     pointer.glow += (pointer.toGlow - pointer.glow) * pace;
     if (now > nextMeteor) {
-      if (sky === 'night') meteor = { x: width * (0.3 + Math.random() * 0.7), y: height * Math.random() * 0.4, start: now };
+      if (sky === 'night') {
+        meteor = {
+          way: Math.random() < 0.3 ? 1 : -1,
+          y: height * Math.random() * 0.3,
+          drop: Math.min(height * 0.5, width * 0.9) * (0.6 + Math.random() * 0.4),
+          start: now,
+        };
+      }
       nextMeteor = now + 14_000 + Math.random() * 20_000;
     }
     if (now > nextFlock && !flock) {
