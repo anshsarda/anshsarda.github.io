@@ -20,7 +20,9 @@
   font-size: 13.75px;
 }
 
+// It gives way, by wrapping, before the search and the moon do.
 .crumbs {
+  min-width: 0;
   color: var(--faint);
   line-height: 1.9;
 
@@ -50,6 +52,7 @@
 
 .tools {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 1.25rem;
   margin-left: auto;
