@@ -1,0 +1,19 @@
+name = "outfits"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+# Sites whose pages may call this service, separated by commas.
+ALLOWED_ORIGINS = "https://anshsarda.github.io"
+
+# Created automatically on the first deploy.
+[[d1_databases]]
+binding = "DB"
+database_name = "outfits"
+
+[images]
+binding = "IMAGES"
+
+# Secrets, set with `npm run password` and `npm run api-key`:
+#   OUTFITS_PASSWORD, ANTHROPIC_API_KEY

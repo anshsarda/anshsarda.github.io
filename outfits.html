@@ -1,0 +1,58 @@
+---
+layout: default
+nav: outfits
+title: Outfits
+permalink: /outfits/
+---
+
+<div class="outfits" id="outfits" data-service="{{ site.outfits_service }}">
+  <noscript><p>This page needs JavaScript.</p></noscript>
+
+  <form class="unlock" id="unlock" hidden>
+    <input type="text" name="username" value="outfits" autocomplete="username" hidden>
+    <label for="password">password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button type="submit">unlock</button>
+  </form>
+
+  <div id="wardrobe" hidden>
+    <p class="weather" id="weather">checking the weather…</p>
+
+    <section id="rack-view" aria-label="wardrobe">
+      <div class="filters" id="filters" role="group" aria-label="show"></div>
+      <div class="rack" id="rack" tabindex="-1"></div>
+      <p class="rack-name" id="rack-name"></p>
+    </section>
+
+    <section id="outfit-view" aria-label="outfit" hidden>
+      <div class="outfit" id="outfit"></div>
+      <p class="reason" id="reason"></p>
+      <div class="actions">
+        <button type="button" id="wear">wear this today</button>
+        <button type="button" class="quiet" id="back">back to the rack</button>
+      </div>
+    </section>
+
+    <form class="editor" id="editor" hidden>
+      <div class="editor-photo"><img id="editor-photo" alt=""></div>
+      <div class="editor-fields" id="editor-fields"></div>
+      <div class="actions">
+        <button type="submit" id="save">save</button>
+        <button type="button" class="quiet" id="cancel">cancel</button>
+        <button type="button" class="quiet" id="delete">delete</button>
+      </div>
+    </form>
+
+    <div class="actions main-actions" id="main-actions">
+      <button type="button" id="select">select</button>
+      <label>formality <select id="wish-formality"><option value="">any</option></select></label>
+      <label>vibe <select id="wish-vibe"><option value="">any</option></select></label>
+      <button type="button" id="add">add</button>
+      <input type="file" id="file" accept="image/*" multiple hidden>
+    </div>
+  </div>
+
+  <p class="status" id="status" role="status"></p>
+</div>
+
+<script type="module" src="{{ "/assets/js/outfits.js" | prepend: site.baseurl }}"></script>

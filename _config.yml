@@ -10,7 +10,11 @@ email: anshsarda@outlook.com
 google-analytics:
   id: ""
 
-exclude: ['package.json', 'src', 'node_modules']
+# Address of the private service behind the outfits tab, printed by
+# `npm run deploy` in worker/. Not a secret: the service checks the password.
+outfits_service: ""
+
+exclude: ['package.json', 'src', 'node_modules', 'worker', 'tests']
 
 collections:
   musings:
