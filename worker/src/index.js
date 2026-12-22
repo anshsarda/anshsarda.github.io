@@ -56,15 +56,16 @@ async function unlock(request, env) {
   const now = Date.now();
 
   // The guess is recorded before it is checked, so parallel guesses all count.
-  const [, , counts] = await env.DB.batch([
+  // Refused guesses are not recorded, so nobody can keep the lockout going.
+  const [, recorded] = await env.DB.batch([
     env.DB.prepare('DELETE FROM failed_unlocks WHERE at < ?').bind(now - GUESS_WINDOW),
-    env.DB.prepare('INSERT INTO failed_unlocks (ip, at) VALUES (?, ?)').bind(ip, now),
-    env.DB.prepare('SELECT COUNT(*) AS total, SUM(ip = ?) AS mine FROM failed_unlocks').bind(ip),
+    env.DB.prepare(
+      `INSERT INTO failed_unlocks (ip, at) SELECT ?1, ?2
+       WHERE (SELECT COUNT(*) FROM failed_unlocks WHERE ip = ?1) < ?3
+         AND (SELECT COUNT(*) FROM failed_unlocks) < ?4`,
+    ).bind(ip, now, GUESSES_PER_IP, GUESSES_TOTAL),
   ]);
-  const { total, mine } = counts.results[0];
-  if (mine > GUESSES_PER_IP || total > GUESSES_TOTAL) {
-    throw new HttpError(429, 'too many tries, wait 15 minutes');
-  }
+  if (!recorded.meta.changes) throw new HttpError(429, 'too many tries, wait 15 minutes');
   if (typeof password !== 'string' || !(await same(password, env.OUTFITS_PASSWORD))) {
     throw new HttpError(401, 'wrong password');
   }

@@ -280,6 +280,8 @@ const wishes = () => ({
 
 function showOutfit({ pieces: chosen, notes }) {
   if (!chosen.length) {
+    outfit = [];
+    show('rack');
     say(`${notes.join('; ')}.`);
     return;
   }
@@ -482,6 +484,7 @@ function edit(piece) {
   loadPhoto($('editor-photo'), piece);
   $('save').disabled = false;
   $('delete').hidden = false;
+  delete $('delete').dataset.sure;
   $('cancel').textContent = 'cancel';
   say();
   show('editor');
