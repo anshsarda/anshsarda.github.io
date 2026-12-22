@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { publishMusing } from './musings.js';
 import { cleanTags, TAG_PROMPT, TAG_SCHEMA } from './tags.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -168,6 +169,12 @@ async function markWorn(request, env) {
   return Response.json({ lastWorn: now });
 }
 
+async function addMusing(request, env) {
+  const result = await publishMusing(await readJson(request, 200_000), env);
+  if (result.error) throw new HttpError(result.status, result.error);
+  return Response.json(result, { status: 201 });
+}
+
 async function route(request, env) {
   const [, resource, id, sub] = new URL(request.url).pathname.split('/');
   const action = `${request.method} /${resource}${id ? '/:id' : ''}${sub ? `/${sub}` : ''}`;
@@ -184,6 +191,7 @@ async function route(request, env) {
     case 'GET /pieces/:id/photo': return getPhoto(id, env);
     case 'POST /cutout': return cutout(request, env);
     case 'POST /tag': return tag(request, env);
+    case 'POST /musings': return addMusing(request, env);
     case 'POST /worn': return markWorn(request, env);
     default: throw new HttpError(404, 'not found');
   }

@@ -6,7 +6,7 @@
   <li class="entry">
     {% if this_year != year and include.years %}<span class="gutter">{{ this_year }}</span>{% endif %}
     {% assign year = this_year %}
-    <a href="{{ post.url | relative_url }}"><span class="entry-title">{{ post.title }}</span><span class="dots" aria-hidden="true"></span>{% if include.topics %}<span class="entry-topic">{{ post.topic }}</span>{% endif %}<time class="entry-date" datetime="{{ post.date | date: "%Y-%m-%d" }}">{{ post.date | date: "%m/%d/%y" }}</time></a>
+    <a href="{{ post.url | relative_url }}"><span class="entry-title">{{ post.title | escape }}</span><span class="dots" aria-hidden="true"></span>{% if include.topics %}<span class="entry-topic">{{ post.topic }}</span>{% endif %}<time class="entry-date" datetime="{{ post.date | date: "%Y-%m-%d" }}">{{ post.date | date: "%m/%d/%y" }}</time></a>
   </li>
   {% endfor %}
 </ul>

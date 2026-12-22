@@ -24,6 +24,9 @@ date: 2026-12-22
 The entry, in Markdown.
 ```
 
+Or write it on the site: press esc five times on the musings page. See
+[`worker/`](worker/README.md#publishing-musings) for the setup that publishes it.
+
 ## Running it
 
 ```sh
@@ -43,6 +46,7 @@ npm run css          # or npm run css:watch
 
 ## What is where
 
+- `assets/js/new-musing.js` is the hidden window for writing a musing, and `musing-file.js` makes the file.
 - `assets/js/sky.js` draws the background, the stars and the change between night and day.
 - `assets/js/moon.js` works out tonight's moon.
 - `assets/js/site.js` runs the moon button, search, copying, and stars left by clicking the sky.

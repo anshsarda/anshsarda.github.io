@@ -10,7 +10,7 @@ layout: default
 <article class="post">
   <header class="post-header">
     <p class="gutter"><time datetime="{{ page.date | date: "%Y-%m-%d" }}">{{ page.date | date: "%m/%d/%y" }}</time><span>{{ minutes }} min read</span></p>
-    <h1>{{ page.title }}</h1>
+    <h1>{{ page.title | escape }}</h1>
   </header>
   <div class="prose">
     {{ content }}
@@ -19,7 +19,7 @@ layout: default
 
 {% if newer or older %}
 <nav class="more" aria-label="more entries">
-  {% if newer %}<a href="{{ newer.url | relative_url }}" rel="next"><span class="label">newer</span>{{ newer.title }}</a>{% endif %}
-  {% if older %}<a href="{{ older.url | relative_url }}" rel="prev" class="older"><span class="label">older</span>{{ older.title }}</a>{% endif %}
+  {% if newer %}<a href="{{ newer.url | relative_url }}" rel="next"><span class="label">newer</span>{{ newer.title | escape }}</a>{% endif %}
+  {% if older %}<a href="{{ older.url | relative_url }}" rel="prev" class="older"><span class="label">older</span>{{ older.title | escape }}</a>{% endif %}
 </nav>
 {% endif %}
