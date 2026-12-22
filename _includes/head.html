@@ -2,6 +2,8 @@
 {% assign about = page.description | default: site.description | strip_html | strip_newlines | truncate: 160 %}
 <head>
   <meta charset="utf-8">
+  {% if page.collection == "musings" %}{% comment %} Anyone can post a musing, so only the site's own scripts run beside one. The hash is of the script below; a test checks it. {% endcomment %}
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-FRjfy2ywKdLAF0XV/MtMQMsb81wC8cjpvhfO3eMy/vE='; object-src 'none'; base-uri 'self'; form-action 'self'">{% endif %}
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ sparkle }}</title>
   <meta name="description" content="{{ about | escape }}">

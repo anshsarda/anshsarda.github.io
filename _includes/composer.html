@@ -1,0 +1,18 @@
+<dialog class="composer" id="composer" aria-labelledby="composer-name" data-service="{{ site.outfits_service }}" data-repository="{{ site.repository }}" data-base="{{ "/musings/" | relative_url }}">
+  <header>
+    <h2 id="composer-name">new musing</h2>
+    <button type="button" id="composer-close" aria-label="close">×</button>
+  </header>
+  <form id="composer-form" autocomplete="off">
+    <label for="composer-topic">category</label>
+    <select id="composer-topic" name="topic">
+      {% for topic in site.data.topics %}<option>{{ topic }}</option>{% endfor %}
+    </select>
+    <label for="composer-title">title</label>
+    <input type="text" id="composer-title" name="title" required>
+    <label for="composer-text">text</label>
+    <textarea id="composer-text" name="text" rows="6" required placeholder="markdown works. leave an empty line between paragraphs"></textarea>
+    <button type="submit" id="composer-publish">publish</button>
+  </form>
+  <p class="composer-status" id="composer-status" role="status"></p>
+</dialog>

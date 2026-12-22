@@ -8,7 +8,7 @@
     {% capture trail %}{{ trail }}/{{ part }}{% endcapture %}
     <span aria-hidden="true">/</span> <a href="{{ trail | append: "/" | relative_url }}">{{ part }}</a>
     {% endif %}{% endfor %}
-    <span aria-hidden="true">/</span> <span aria-current="page">{{ page.title | downcase }}</span>
+    <span aria-hidden="true">/</span> <span aria-current="page">{{ page.title | downcase | escape }}</span>
   </nav>
   {% endif %}
   <div class="tools">

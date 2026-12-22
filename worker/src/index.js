@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { publishMusing } from './musings.js';
 import { cleanTags, TAG_PROMPT, TAG_SCHEMA } from './tags.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -42,7 +43,7 @@ async function requireUnlocked(request, env) {
 
 async function readJson(request, limit = 20_000) {
   const text = await request.text();
-  if (text.length > limit) throw new HttpError(413, 'that photo is too large');
+  if (text.length > limit) throw new HttpError(413, 'that is too large');
   try {
     return JSON.parse(text) || {};
   } catch {
@@ -183,10 +184,17 @@ async function markWorn(request, env) {
   return Response.json({ lastWorn: now });
 }
 
+async function addMusing(request, env) {
+  const result = await publishMusing(await readJson(request, 1_000_000), env);
+  if (result.error) throw new HttpError(result.status, result.error);
+  return Response.json(result, { status: 201 });
+}
+
 async function route(request, env) {
   const [, resource, id, sub] = new URL(request.url).pathname.split('/');
   const action = `${request.method} /${resource}${id ? '/:id' : ''}${sub ? `/${sub}` : ''}`;
 
+  if (action === 'POST /musings') return addMusing(request, env); // open to everyone
   if (!env.OUTFITS_PASSWORD) throw new HttpError(503, 'the password is not set up yet');
   if (action === 'POST /unlock') return unlock(request, env);
   await requireUnlocked(request, env);

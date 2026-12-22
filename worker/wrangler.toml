@@ -6,6 +6,9 @@ workers_dev = true
 [vars]
 # Sites whose pages may call this service, separated by commas.
 ALLOWED_ORIGINS = "https://anshsarda.github.io"
+# Where new musings are saved.
+GITHUB_REPO = "anshsarda/anshsarda.github.io"
+MUSING_TOPICS = "world,food,reading,people,self" # the same as _data/topics.yml
 
 [[d1_databases]]
 binding = "DB"
@@ -15,5 +18,5 @@ database_id = "44d7a1a7-3107-42a1-bb60-b43ca24d6998"
 [images]
 binding = "IMAGES"
 
-# Secrets, set with `npm run password` and `npm run api-key`:
-#   OUTFITS_PASSWORD, ANTHROPIC_API_KEY
+# Secrets, set with `npm run password`, `npm run api-key` and `npm run github-token`:
+#   OUTFITS_PASSWORD, ANTHROPIC_API_KEY, GITHUB_TOKEN
