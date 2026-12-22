@@ -12,7 +12,7 @@ google-analytics:
 
 # Address of the private service behind the outfits tab, printed by
 # `npm run deploy` in worker/. Not a secret: the service checks the password.
-outfits_service: ""
+outfits_service: "https://outfits.outfits-service.workers.dev"
 
 exclude: ['package.json', 'src', 'node_modules', 'worker', 'tests']
 

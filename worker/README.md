@@ -13,13 +13,14 @@ Needs Node, a Cloudflare account and a Claude API key.
 cd worker
 npm install
 npx wrangler login
-npm run deploy      # creates the database too, and prints the service's address
+npm run deploy      # prints the service's address
 npm run password    # asks for the password that unlocks the tab
 npm run api-key     # asks for the Claude API key
 ```
 
-Put the printed address in `outfits_service` in `_config.yml`, and commit the
-database id that the first deploy adds to `wrangler.toml`.
+`outfits_service` in `_config.yml` holds the printed address. To use a different
+Cloudflare account, remove `database_id` from `wrangler.toml` before deploying so
+a new database is created, then put its id back in (`npx wrangler d1 list`).
 
 Changing the password locks every device again. Never commit either secret:
 this repository is public.
