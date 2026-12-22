@@ -21,7 +21,7 @@
   const colors = Object.fromEntries(Object.entries(PALETTES).map(([name, list]) => [name, list.map((hex) => pack(rgb(hex)))]));
   const bright = pack(rgb(STARS.bright));
   const dim = pack(rgb(STARS.dim));
-  const cloudColors = ['#d6c5e6', '#eadff0', '#fffdf8'].map((hex) => pack(rgb(hex))); // underside to top
+  const cloudColors = { '#': '#fffdf8', '-': '#e2d3ec' };
   const birdColor = pack(rgb('#8a6dab'));
 
   // The 8 by 8 Bayer matrix: an even spread of thresholds between 0 and 1.
@@ -76,10 +76,12 @@
     cell = Math.max(3, Math.ceil(Math.sqrt((w * h) / MAX_CELLS)));
     width = Math.ceil(w / cell);
     height = Math.ceil(h / cell);
-    canvas.width = width;
-    canvas.height = height;
-    canvas.style.width = `${width * cell}px`;
-    canvas.style.height = `${height * cell}px`;
+    for (const sheet of [canvas, front]) {
+      sheet.width = width;
+      sheet.height = height;
+      sheet.style.width = `${width * cell}px`;
+      sheet.style.height = `${height * cell}px`;
+    }
     image = context.createImageData(width, height);
     pixels = new Uint32Array(image.data.buffer);
 
@@ -174,6 +176,7 @@
       return passed === (sky === 'night');
     };
     const isDay = (x, y) => !isNight(x, y);
+    frontContext.clearRect(0, 0, width, height);
     if (sky === 'day' || change) paintClouds(seconds, isDay);
     if (flock) paintFlock(now, isDay);
     if (sky === 'night' || change) {
@@ -220,64 +223,81 @@
     dot(x, y + far, color);
   }
 
-  // One cloud: round puffs on a flat base, taller in the middle, lit from the
-  // sun's side. Comes back as [x, y, step] cells around the middle of its base.
-  function puff(next, size) {
-    const count = 5 + Math.floor(next() * 3);
-    const balls = Array.from({ length: count }, (_, i) => {
-      const along = (i + 0.5) / count;
-      const radius = size * (0.12 + 0.16 * Math.sin(along * Math.PI) * (0.6 + next() * 0.7));
-      return { x: (along - 0.5) * size * 0.86, y: -radius * (0.35 + next() * 0.45), radius };
-    });
-    const found = [];
-    const wide = Math.ceil(size * 0.7);
-    for (let y = -Math.ceil(size * 0.6); y <= 0; y++) {
-      for (let x = -wide; x <= wide; x++) {
-        let front = 0;
-        let light = 0;
-        for (const ball of balls) {
-          const dx = (x - ball.x) / ball.radius;
-          const dy = (y - ball.y) / ball.radius;
-          const depth = (1 - dx * dx - dy * dy) * ball.radius;
-          if (depth <= front) continue;
-          front = depth;
-          light = dx * 0.35 - dy * 0.75;
-        }
-        if (!front) continue;
-        const grain = bayer[(y & 7) * 8 + (x & 7)];
-        found.push([x, y, Math.max(0, Math.min(2, Math.floor(1.45 + light * 1.7 + grain - 0.1)))]);
-      }
-    }
-    return found;
-  }
+  // Flat clouds, one mark per pixel: # is the cloud, - the line of shade under it.
+  const CLOUDS = [
+    [
+      '....####.....',
+      '..########...',
+      '.##########..',
+      '############.',
+      '#############',
+      '.-----------.',
+    ],
+    [
+      '......####........',
+      '....########......',
+      '...##########.....',
+      '..############.##.',
+      '.#################',
+      '##################',
+      '##################',
+      '.----------------.',
+    ],
+    [
+      '.........#####............',
+      '.......#########..........',
+      '......###########..##.....',
+      '..###.#################...',
+      '.######################...',
+      '.#######################..',
+      '#########################.',
+      '##########################',
+      '##########################',
+      '.------------------------.',
+    ],
+  ].map((rows) => rows.flatMap((row, y) => [...row].flatMap((mark, x) => (cloudColors[mark]
+    ? [{ x, y, color: cloudColors[mark], packed: pack(rgb(cloudColors[mark])) }] : []))));
+  const CLOUD_SPAN = 28; // a little more than the widest one
 
-  // Far clouds are small, high and slow. Near ones are bigger and drift faster.
   function makeClouds() {
     const next = random(21);
-    const scale = Math.min(1, Math.max(0.55, width / 340));
-    return [
-      { size: 26, speed: 0.9, room: 95, from: 0.05, to: 0.3 },
-      { size: 48, speed: 1.6, room: 150, from: 0.14, to: 0.42 },
-      { size: 78, speed: 2.6, room: 270, from: 0.26, to: 0.6 },
-    ].flatMap(({ size, speed, room, from, to }) => {
-      const count = Math.max(1, Math.round(width / (room * scale)));
-      const span = width + size * 2; // they leave fully before coming back round
-      return Array.from({ length: count }, (_, i) => ({
-        cells: puff(next, size * scale * (0.8 + next() * 0.4)),
-        start: ((i + next() * 0.6) / count) * span,
-        y: Math.round(height * (from + next() * (to - from))),
-        size,
-        span,
-        speed,
-      }));
-    });
+    const count = Math.max(3, Math.round(width / 48));
+    const span = width + CLOUD_SPAN; // they leave fully before coming back round
+    // Where the sun sits, so that every third cloud can cross it.
+    const wide = innerWidth > 900;
+    const sun = (wide ? 94 : 49) / cell;
+    const shapes = wide ? [1, 0, 2, 0] : [0, 1, 0];
+    return Array.from({ length: count }, (_, i) => shapes[i % shapes.length]).map((shape, i) => ({
+      cells: CLOUDS[shape],
+      start: ((i + next() * 0.7) / count) * span,
+      y: Math.round(i % 3 === 0 ? sun - 10 + next() * 14 : height * (0.06 + next() * 0.44)),
+      span,
+      speed: 1.2 + shape * 0.5, // the bigger, the nearer, the faster
+    }));
   }
 
+  // The sun is part of the page, above the sky, so the bits of cloud that cross
+  // it are drawn a second time on a sheet above the page.
+  const front = document.createElement('canvas');
+  const frontContext = front.getContext('2d');
+  front.className = 'sky sky-front';
+  front.setAttribute('aria-hidden', 'true');
+  document.body.append(front);
+
   function paintClouds(seconds, isDay) {
+    const sun = document.getElementById('moon')?.getBoundingClientRect();
     for (const cloud of clouds) {
-      const x = Math.floor((cloud.start + seconds * cloud.speed) % cloud.span) - cloud.size;
-      for (const [dx, dy, step] of cloud.cells) {
-        if (isDay(x + dx, cloud.y + dy)) dot(x + dx, cloud.y + dy, cloudColors[step]);
+      const left = Math.floor((cloud.start + seconds * cloud.speed) % cloud.span) - CLOUD_SPAN;
+      for (const mark of cloud.cells) {
+        const x = left + mark.x;
+        const y = cloud.y + mark.y;
+        if (!isDay(x, y)) continue;
+        dot(x, y, mark.packed);
+        if (sun && x * cell > sun.left - cell * 2 && x * cell < sun.right + cell
+          && y * cell > sun.top - cell * 2 && y * cell < sun.bottom + cell) {
+          frontContext.fillStyle = mark.color;
+          frontContext.fillRect(x, y, 1, 1);
+        }
       }
     }
   }

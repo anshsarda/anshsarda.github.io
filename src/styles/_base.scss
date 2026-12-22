@@ -71,6 +71,10 @@ button {
   pointer-events: none;
 }
 
+.sky-front {
+  z-index: 1;
+}
+
 .hidden {
   position: absolute;
   width: 1px;
