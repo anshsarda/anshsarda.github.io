@@ -3,14 +3,12 @@
   {% if page.nav != "home" %}
   <nav class="crumbs" aria-label="you are here">
     <a href="{{ "/" | relative_url }}">{{ site.username }}</a>
-    {% if page.nav and page.url != "/404.html" %}
     {% assign trail = "" %}
     {% for part in parts %}{% if part != "" and forloop.last == false %}
     {% capture trail %}{{ trail }}/{{ part }}{% endcapture %}
     <span aria-hidden="true">/</span> <a href="{{ trail | append: "/" | relative_url }}">{{ part }}</a>
     {% endif %}{% endfor %}
-    {% if page.collection != "musings" %}<span aria-hidden="true">/</span> <span aria-current="page">{{ page.title | downcase }}</span>{% endif %}
-    {% endif %}
+    <span aria-hidden="true">/</span> <span aria-current="page">{{ page.title | downcase }}</span>
   </nav>
   {% endif %}
   <div class="tools">

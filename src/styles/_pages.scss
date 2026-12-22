@@ -115,7 +115,6 @@
   overflow-wrap: anywhere;
 }
 
-.entry.on a,
 .entry a:hover,
 .entry a:focus-visible {
   padding-left: 1.5rem;
@@ -181,84 +180,6 @@
   .topics {
     column-gap: 1.05rem;
     font-size: 13.75px;
-  }
-}
-
-/* the star chart */
-
-.chart {
-  margin-bottom: 2.5rem;
-}
-
-.chart-field {
-  position: relative;
-  height: clamp(12rem, 30vh, 18rem);
-  border: solid var(--line);
-  border-width: 1px 0;
-
-  svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-  }
-
-  line {
-    stroke: var(--line);
-    stroke-width: 2;
-    stroke-dasharray: 2 6;
-    transition: stroke 0.2s linear;
-
-    &.on {
-      stroke: var(--ink);
-    }
-  }
-
-  .star {
-    position: absolute;
-    width: 32px;
-    height: 32px;
-    margin: -16px;
-
-    &::before {
-      @include star(14px);
-      position: absolute;
-      inset: 9px;
-      transition: transform 0.2s steps(3);
-    }
-
-    &.on {
-      z-index: 1;
-    }
-
-    &.on::before {
-      transform: scale(2);
-    }
-  }
-}
-
-.chart-caption {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  max-width: none;
-  padding-top: 0.6rem;
-  color: var(--faint);
-  font-size: 13.75px;
-
-  span {
-    flex: none;
-  }
-
-  span:nth-child(2) {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--ink);
-    text-align: center;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 }
 

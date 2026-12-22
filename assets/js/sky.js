@@ -21,6 +21,7 @@
   const colors = Object.fromEntries(Object.entries(PALETTES).map(([name, list]) => [name, list.map((hex) => pack(rgb(hex)))]));
   const bright = pack(rgb(STARS.bright));
   const dim = pack(rgb(STARS.dim));
+  const cloudColors = { '#': '#fffdf8', '-': '#e2d3ec' };
   const birdColor = pack(rgb('#8a6dab'));
 
   // The 8 by 8 Bayer matrix: an even spread of thresholds between 0 and 1.
@@ -54,6 +55,7 @@
   let image;
   let pixels;
   let stars = [];
+  let clouds = [];
   let placed = [];
   function recall() {
     try { placed = JSON.parse(localStorage.getItem('stars')) || []; } catch { /* none kept */ }
@@ -74,23 +76,26 @@
     cell = Math.max(3, Math.ceil(Math.sqrt((w * h) / MAX_CELLS)));
     width = Math.ceil(w / cell);
     height = Math.ceil(h / cell);
-    canvas.width = width;
-    canvas.height = height;
-    canvas.style.width = `${width * cell}px`;
-    canvas.style.height = `${height * cell}px`;
+    for (const sheet of [canvas, front]) {
+      sheet.width = width;
+      sheet.height = height;
+      sheet.style.width = `${width * cell}px`;
+      sheet.style.height = `${height * cell}px`;
+    }
     image = context.createImageData(width, height);
     pixels = new Uint32Array(image.data.buffer);
 
+    clouds = makeClouds();
     const next = random(7);
-    stars = Array.from({ length: Math.round((w * h) / 11_000) }, () => {
+    stars = Array.from({ length: Math.round((w * h) / 7_500) }, () => {
       const x = next();
       const margin = w > 900 && (x < 0.23 || x > 0.77);
       return {
         x,
         y: next() ** 1.25, // thinner towards the horizon
-        // Smaller and fainter towards the middle, where the page is.
-        size: next() > (margin ? 0.8 : 0.97) ? 1 : 0,
-        faint: next() > (margin ? 0.55 : 0.2),
+        // A little smaller and fainter towards the middle, where the page is.
+        size: next() > (margin ? 0.82 : 0.92) ? 1 : 0,
+        faint: next() > (margin ? 0.55 : 0.42),
         beat: 0.4 + next() * 1.1,
         shift: next() * 6.283,
       };
@@ -98,15 +103,25 @@
     paint(performance.now());
   }
 
-  // Stars stay out from behind words, where they would read as stray dots.
-  const WORDS = '.site-main :is(p, h1, h2, h3, a, li, button, label, input, figure, .rack, .life canvas), .crumbs, .find';
+  // Stars stay out from behind words, where they would read as stray dots, but
+  // show everywhere around them: only the lines of text themselves are covered.
+  const THINGS = '.site-main :is(button, input, select, img, #cells)';
+  const range = document.createRange();
   let words = [];
   function findWords() {
     words = [];
-    for (const element of document.querySelectorAll(WORDS)) {
-      const box = element.getBoundingClientRect();
-      if (box.width && box.bottom > 0 && box.top < innerHeight) {
-        words.push([box.left / cell - 3, box.top / cell - 3, box.right / cell + 2, box.bottom / cell + 2]);
+    const cover = ({ left, top, right, bottom }) => {
+      if (right > left && bottom > 0 && top < innerHeight) {
+        words.push([left / cell - 3, top / cell - 2, right / cell + 2, bottom / cell + 1]);
+      }
+    };
+    for (const element of document.querySelectorAll(THINGS)) cover(element.getBoundingClientRect());
+    for (const element of document.querySelectorAll('.site-header, .site-main')) {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        if (!walker.currentNode.data.trim()) continue;
+        range.selectNodeContents(walker.currentNode);
+        [...range.getClientRects()].forEach(cover);
       }
     }
   }
@@ -126,22 +141,22 @@
     const px = pointer.x / cell;
     const py = pointer.y / cell;
 
-    // Slow clouds: a few waves of different sizes, worked out per block of 4.
+    // Slow haze: a few waves of different sizes, worked out per block of 4.
     const size = cell / 400;
     for (let y = 0; y < height; y++) {
       const base = (1 - y / height) * TOP;
-      const cloudy = Math.min(1, (1 - y / height) * 1.6);
+      const hazy = Math.min(1, (1 - y / height) * 1.6);
       const row = (y & 7) * 8;
       const dy = y - py;
       const v = y * size;
-      let cloud = 0;
+      let haze = 0;
       for (let x = 0; x < width; x++) {
         if ((x & 3) === 0) {
           const u = x * size;
-          cloud = (Math.sin(u * 1.7 + v * 2.3 + drift) + Math.sin(u * 3.1 - v * 4.7 - drift * 1.4 + 2) * 0.6
-            + Math.sin(u * 6.3 + v * 5.1 + drift * 0.8 + 4) * 0.35) * 0.5 * cloudy;
+          haze = (Math.sin(u * 1.7 + v * 2.3 + drift) + Math.sin(u * 3.1 - v * 4.7 - drift * 1.4 + 2) * 0.6
+            + Math.sin(u * 6.3 + v * 5.1 + drift * 0.8 + 4) * 0.35) * 0.5 * hazy;
         }
-        let level = base + cloud;
+        let level = base + haze;
         if (pointer.glow > 0.01) {
           const near = 1 - Math.hypot(x - px, dy) / glowSize;
           if (near > 0) level += near * near * 2.2 * pointer.glow;
@@ -160,7 +175,10 @@
       const passed = Math.hypot(x - change.x, y - change.y) < reach;
       return passed === (sky === 'night');
     };
-    if (flock) paintFlock(now, (x, y) => !isNight(x, y));
+    const isDay = (x, y) => !isNight(x, y);
+    frontContext.clearRect(0, 0, width, height);
+    if (sky === 'day' || change) paintClouds(seconds, isDay);
+    if (flock) paintFlock(now, isDay);
     if (sky === 'night' || change) {
       findWords();
       for (const star of stars) {
@@ -203,6 +221,85 @@
     dot(x + far, y, color);
     dot(x, y - far, color);
     dot(x, y + far, color);
+  }
+
+  // Flat clouds, one mark per pixel: # is the cloud, - the line of shade under it.
+  const CLOUDS = [
+    [
+      '....####.....',
+      '..########...',
+      '.##########..',
+      '############.',
+      '#############',
+      '.-----------.',
+    ],
+    [
+      '......####........',
+      '....########......',
+      '...##########.....',
+      '..############.##.',
+      '.#################',
+      '##################',
+      '##################',
+      '.----------------.',
+    ],
+    [
+      '.........#####............',
+      '.......#########..........',
+      '......###########..##.....',
+      '..###.#################...',
+      '.######################...',
+      '.#######################..',
+      '#########################.',
+      '##########################',
+      '##########################',
+      '.------------------------.',
+    ],
+  ].map((rows) => rows.flatMap((row, y) => [...row].flatMap((mark, x) => (cloudColors[mark]
+    ? [{ x, y, color: cloudColors[mark], packed: pack(rgb(cloudColors[mark])) }] : []))));
+  const CLOUD_SPAN = 28; // a little more than the widest one
+
+  function makeClouds() {
+    const next = random(21);
+    const count = Math.max(3, Math.round(width / 48));
+    const span = width + CLOUD_SPAN; // they leave fully before coming back round
+    // Where the sun sits, so that every third cloud can cross it.
+    const wide = innerWidth > 900;
+    const sun = (wide ? 94 : 49) / cell;
+    const shapes = wide ? [1, 0, 2, 0] : [0, 1, 0];
+    return Array.from({ length: count }, (_, i) => shapes[i % shapes.length]).map((shape, i) => ({
+      cells: CLOUDS[shape],
+      start: ((i + next() * 0.7) / count) * span,
+      y: Math.round(i % 3 === 0 ? sun - 10 + next() * 14 : height * (0.06 + next() * 0.44)),
+      span,
+      speed: 1.2 + shape * 0.5, // the bigger, the nearer, the faster
+    }));
+  }
+
+  // The sun is part of the page, above the sky, so the bits of cloud that cross
+  // it are drawn a second time on a sheet above the page.
+  const front = document.createElement('canvas');
+  const frontContext = front.getContext('2d');
+  front.className = 'sky sky-front';
+  front.setAttribute('aria-hidden', 'true');
+  document.body.append(front);
+
+  function paintClouds(seconds, isDay) {
+    const sun = document.getElementById('moon')?.getBoundingClientRect();
+    for (const cloud of clouds) {
+      const left = Math.floor((cloud.start + seconds * cloud.speed) % cloud.span) - CLOUD_SPAN;
+      for (const mark of cloud.cells) {
+        const x = left + mark.x;
+        const y = cloud.y + mark.y;
+        if (!isDay(x, y)) continue;
+        dot(x, y, mark.packed);
+        if (sun && x * cell > sun.left - cell * 2 && x * cell < sun.right + cell
+          && y * cell > sun.top - cell * 2 && y * cell < sun.bottom + cell) {
+          frontContext.fillStyle = mark.color;
+          frontContext.fillRect(x, y, 1, 1);
+        }
+      }
+    }
   }
 
   // Wing beats, drawn around the middle of the bird. Distant birds are smaller.

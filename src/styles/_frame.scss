@@ -20,7 +20,9 @@
   font-size: 13.75px;
 }
 
+// It gives way, by wrapping, before the search and the moon do.
 .crumbs {
+  min-width: 0;
   color: var(--faint);
   line-height: 1.9;
 
@@ -36,10 +38,21 @@
   a:hover {
     @include dots(currentColor);
   }
+
+  // An entry's title can be long, so it is cut short here. It is in full below.
+  [aria-current] {
+    display: inline-block;
+    max-width: min(100%, 26ch);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+    white-space: nowrap;
+  }
 }
 
 .tools {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 1.25rem;
   margin-left: auto;
@@ -322,7 +335,6 @@
   .sky,
   .tools,
   h1.name canvas,
-  .chart,
   .site-footer {
     display: none;
   }
