@@ -1,6 +1,8 @@
 import {
   ACCESSORY_KINDS, FORMALITIES, PATTERNS, TYPES, VIBES, explain, pickOutfit, swapPiece,
 } from './outfit-picker.js';
+import { pixelize } from './pixelize.js';
+import { HOME, placeName, readWeather, weatherUrl } from './weather.js';
 
 const $ = (id) => document.getElementById(id);
 const service = $('outfits').dataset.service.replace(/\/$/, '');
@@ -89,52 +91,76 @@ $('unlock').addEventListener('submit', async (event) => {
 
 /* weather */
 
-const FORECAST = 'https://api.open-meteo.com/v1/forecast?latitude=37.772&longitude=-122.431'
-  + '&current=temperature_2m,apparent_temperature,precipitation,wind_speed_10m,weather_code,is_day'
-  + '&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FLos_Angeles';
-const WEATHER_EVERY = 15 * 60 * 1000;
-let weatherAt = 0;
+const WEATHER_EVERY = 5 * 60 * 1000;
+const WEATHER_LASTS = 60 * 60 * 1000; // after this an old reading is worse than none
+let weatherAt = 0; // when the reading shown was taken
+let triedAt = 0;
+let checking = null;
+let here = HOME;
 
-// https://open-meteo.com/en/docs lists what each code means.
-function describeSky(code) {
-  if (code === 0) return 'clear';
-  if (code <= 2) return 'partly cloudy';
-  if (code === 3) return 'overcast';
-  if (code <= 48) return 'foggy';
-  if (code <= 57) return 'drizzling';
-  if (code <= 67 || (code >= 80 && code <= 82)) return 'raining';
-  if (code <= 77 || code === 85 || code === 86) return 'snowing';
-  return 'stormy';
+// Moves "here" to where this device is. Without permission it stays at home.
+function locate() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) {
+      resolve();
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      const moved = weatherUrl(coords) !== weatherUrl(here);
+      here = { latitude: coords.latitude, longitude: coords.longitude };
+      // The answer can come long after the question, once you press allow.
+      if (moved && !checking) checkWeather();
+      resolve();
+    }, () => resolve(), { timeout: 8000, maximumAge: 10 * 60 * 1000 });
+  });
 }
 
-async function updateWeather() {
-  if (document.hidden || $('wardrobe').hidden || Date.now() - weatherAt < WEATHER_EVERY) return;
-  weatherAt = Date.now();
+const pause = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
+
+async function readSky() {
+  triedAt = Date.now();
+  // Don't hold the weather up while the browser is still asking.
+  await Promise.race([locate(), pause(2000)]);
+  const place = here;
   try {
-    const response = await fetch(FORECAST);
+    const response = await fetch(weatherUrl(place), { cache: 'no-store', signal: AbortSignal.timeout(8000) });
     if (!response.ok) throw new Error(`weather answered ${response.status}`);
-    const { current } = await response.json();
-    const sky = describeSky(current.weather_code);
-    weather = {
-      feelsLike: current.apparent_temperature,
-      raining: current.precipitation > 0 || ['drizzling', 'raining', 'snowing', 'stormy'].includes(sky),
-      windy: current.wind_speed_10m >= 20,
-      sunny: current.is_day === 1 && current.weather_code <= 2,
-    };
+    weather = readWeather((await response.json()).current);
+    weatherAt = Date.now();
     const parts = [
-      'lower haight', `${Math.round(current.temperature_2m)}°F`,
-      `feels like ${Math.round(current.apparent_temperature)}°`, sky,
+      placeName(place), `${Math.round(weather.temperature)}°F`,
+      `feels like ${Math.round(weather.feelsLike)}°`, weather.sky,
     ];
     if (weather.windy) parts.push('windy');
     $('weather').replaceChildren(
       `${parts.join(' · ')} `,
       el('a', { href: 'https://open-meteo.com/', textContent: 'open-meteo', title: 'weather data by Open-Meteo.com' }),
     );
-  } catch {
-    // Keep the last reading if there is one, and try again in a minute.
-    weatherAt = Date.now() - WEATHER_EVERY + 60_000;
-    if (!weather) $('weather').textContent = "lower haight · the weather isn't available right now";
+  } catch (error) {
+    console.warn('weather failed:', error);
+    if (Date.now() - weatherAt > WEATHER_LASTS) {
+      weather = null;
+      $('weather').textContent = "the weather isn't available right now";
+    }
   }
+  return place;
+}
+
+// One check at a time; everyone who asks meanwhile gets the same answer.
+function checkWeather() {
+  checking ||= readSky().then((place) => {
+    checking = null;
+    if (weatherUrl(place) !== weatherUrl(here)) return checkWeather(); // you were found meanwhile
+    return undefined;
+  });
+  return checking;
+}
+
+const weatherIsFresh = () => weather && Date.now() - weatherAt < WEATHER_EVERY;
+
+function updateWeather() {
+  if (document.hidden || $('wardrobe').hidden || weatherIsFresh() || Date.now() - triedAt < 50_000) return;
+  checkWeather();
 }
 
 setInterval(updateWeather, 60_000);
@@ -144,9 +170,28 @@ document.addEventListener('visibilitychange', updateWeather);
 
 const photos = new Map(); // piece id -> promise of a data URL
 
+const SHARP = 8; // drawn this many times larger, so scaling keeps every pixel the same size
+
+// Done whenever a photo is shown, not when it is saved. The service keeps the
+// plain photo, so older pieces match too and the look can still change.
+async function asPixels(url) {
+  const photo = new Image();
+  photo.src = url;
+  await photo.decode();
+  const { width, height } = photo;
+  const small = pixelize(draw(photo, width, height).getContext('2d').getImageData(0, 0, width, height));
+  const canvas = el('canvas', { width: small.width, height: small.height });
+  canvas.getContext('2d').putImageData(new ImageData(small.data, small.width, small.height), 0, 0);
+  const large = el('canvas', { width: small.width * SHARP, height: small.height * SHARP });
+  const context = large.getContext('2d');
+  context.imageSmoothingEnabled = false;
+  context.drawImage(canvas, 0, 0, large.width, large.height);
+  return large.toDataURL();
+}
+
 function loadPhoto(img, piece) {
   if (!photos.has(piece.id)) {
-    const loading = call(`/pieces/${piece.id}/photo`).then((response) => response.text());
+    const loading = call(`/pieces/${piece.id}/photo`).then((response) => response.text()).then(asPixels);
     loading.catch(() => photos.delete(piece.id));
     photos.set(piece.id, loading);
   }
@@ -301,13 +346,21 @@ function showOutfit({ pieces: chosen, notes }) {
   show('outfit');
 }
 
-$('select').addEventListener('click', () => {
+$('select').addEventListener('click', async () => {
+  if (!weatherIsFresh()) {
+    $('select').disabled = true;
+    say('checking the weather…');
+    await checkWeather();
+    $('select').disabled = false;
+    if ($('wardrobe').hidden || editing) return;
+  }
   const last = outfit.map((piece) => piece.id).sort().join();
   let result = pickOutfit(pieces, wishes());
   // Pressing it again should change something whenever it can.
   for (let i = 0; i < 6 && last && result.pieces.map((piece) => piece.id).sort().join() === last; i++) {
     result = pickOutfit(pieces, wishes());
   }
+  if (!weather) result.notes.push("the weather isn't available, so this is for a mild day");
   showOutfit(result);
 });
 
@@ -515,9 +568,11 @@ async function addNext() {
     if (editing !== current) return;
     img.src = canvas.toDataURL('image/jpeg', 0.8);
     const [{ photo, cut }, tags] = await Promise.all([cutOut(canvas), recognize(canvas)]);
+    const pixels = await asPixels(photo);
     if (editing !== current) return;
     current.photo = photo;
-    img.src = photo;
+    current.pixels = pixels;
+    img.src = pixels;
     img.className = '';
     fillEditor(tags || BLANK);
     $('save').disabled = false;
@@ -559,7 +614,7 @@ $('editor').addEventListener('submit', async (event) => {
       pieces = pieces.map((piece) => (piece.id === saved.id ? saved : piece));
     } else {
       const saved = await (await call('/pieces', { method: 'POST', json: { tags, photo: current.photo } })).json();
-      photos.set(saved.id, Promise.resolve(current.photo));
+      photos.set(saved.id, Promise.resolve(current.pixels));
       pieces = [saved, ...pieces];
     }
     outfit = [];

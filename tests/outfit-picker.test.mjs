@@ -66,6 +66,50 @@ test('heavy pieces stay home when it is hot', () => {
   for (const outfit of many(() => pickOutfit([...basics(), wool], { weather: hot }))) assert.ok(!outfit.pieces.includes(wool));
 });
 
+test('light pieces stay home when it is cold, and pieces near the right warmth win', () => {
+  const freezing = { ...cold, feelsLike: 38 };
+  const wardrobe = ['top', 'bottom', 'footwear', 'outerwear'].flatMap((type) => [1, 3, 5].map((warmth) => piece(type, { warmth })));
+  const warmths = (weather) => many(() => pickOutfit(wardrobe, { weather })).flatMap((o) => o.pieces.map((p) => p.warmth));
+  assert.ok(Math.min(...warmths(freezing)) >= 3);
+  assert.ok(Math.max(...warmths({ ...hot, feelsLike: 90 })) <= 3);
+  assert.ok(warmths({ ...hot, feelsLike: 90 }).filter((w) => w === 1).length > 500);
+});
+
+test('looks never outweigh the weather', () => {
+  const thin = piece('top', { warmth: 1, colors: ['#c0392b'], formality: 'semiformal', vibes: ['classic'] });
+  const thick = piece('top', { warmth: 4 });
+  const wardrobe = [thin, thick, piece('bottom'), piece('footwear'), piece('outerwear', { warmth: 4 })];
+  for (const outfit of many(() => pickOutfit(wardrobe, { weather: cold, formality: 'semiformal', vibe: 'classic' }))) {
+    assert.ok(outfit.pieces.includes(thick));
+  }
+});
+
+test('a coat rain would ruin stays home if there is another', () => {
+  const suede = piece('outerwear', { rainOk: false, colors: ['#c0392b'] });
+  const shell = piece('outerwear', { warmth: 2 });
+  for (const outfit of many(() => pickOutfit([...basics(), suede, shell], { weather: rain }))) assert.ok(outfit.pieces.includes(shell));
+});
+
+test('when nothing suits the weather, takes the closest and says so', () => {
+  const tops = [piece('top', { warmth: 5 }), piece('top', { warmth: 4 })];
+  for (const outfit of many(() => pickOutfit([...tops, piece('bottom', { warmth: 1 }), piece('footwear', { warmth: 1 })], { weather: hot }))) {
+    assert.ok(outfit.pieces.includes(tops[1]));
+    assert.match(outfit.notes[0], /none of your tops/);
+  }
+});
+
+test('still dresses you when the right pieces for the weather clash', () => {
+  const wardrobe = [
+    piece('top', { warmth: 1 }), piece('top', { warmth: 5, formality: 'formal' }),
+    piece('bottom', { warmth: 1 }), piece('footwear', { warmth: 1 }),
+  ];
+  const outfit = pickOutfit(wardrobe, { weather: hot });
+  assert.equal(outfit.pieces[0], wardrobe[0]);
+  const clash = pickOutfit([piece('top', { warmth: 1, formality: 'formal' }), piece('top', { warmth: 5 }), ...wardrobe.slice(2)], { weather: hot });
+  assert.equal(clash.pieces.length, 3);
+  assert.match(clash.notes[0], /closest/);
+});
+
 test('formal never meets casual, accessories included', () => {
   const wardrobe = ['casual', 'semiformal', 'formal'].flatMap((formality) =>
     ['top', 'bottom', 'footwear', 'outerwear', 'accessory'].map((type) => piece(type, { formality })));
@@ -128,6 +172,11 @@ test('swapping changes one piece and keeps the rest', () => {
   const result = swapPiece(single, single, single[0], { weather: mild });
   assert.deepEqual(result.pieces, single);
   assert.match(result.notes[0], /no other tops/);
+});
+
+test('says when it is snowing', () => {
+  const pieces = [...basics(), piece('outerwear', { name: 'parka' })];
+  assert.match(explain(pieces, { ...cold, raining: true, snowing: true }), /^it's snowing, so take the parka/);
 });
 
 test('works without weather, and explains itself', () => {

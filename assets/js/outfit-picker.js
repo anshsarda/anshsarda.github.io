@@ -10,7 +10,7 @@ export const ACCESSORY_KINDS = ['hat', 'beanie', 'scarf', 'gloves', 'sunglasses'
 const DAY = 24 * 60 * 60 * 1000;
 const MAX_ACCESSORIES = 2;
 const PER_SLOT = 24; // pieces considered per slot, to keep a big wardrobe instant
-const MILD = { feelsLike: 62, raining: false, windy: false, sunny: false };
+const MILD = { feelsLike: 62, raining: false, snowing: false, windy: false, sunny: false };
 
 const average = (list) => list.reduce((sum, x) => sum + x, 0) / list.length;
 const clamp = (x, low, high) => Math.min(high, Math.max(low, x));
@@ -75,16 +75,24 @@ export function formalityAgrees(pieces) {
 
 export const needsOuterwear = (weather) => weather.feelsLike < 60 || weather.raining || weather.windy;
 
-function suitsWeather(piece, weather) {
-  const { feelsLike, raining } = weather;
-  if (piece.type === 'footwear' && raining && !piece.rainOk) return false;
-  if (feelsLike >= 72 && piece.warmth >= 4) return false;
-  if (piece.type === 'outerwear') return !(feelsLike < 45 && piece.warmth <= 1);
-  return !(feelsLike < 50 && piece.warmth <= 1);
+// 5 at 40°F and below, down to 1 at 80°F and above.
+const idealWarmth = (feelsLike) => clamp(5 - (feelsLike - 40) / 10, 1, 5);
+
+// How wrong a piece is for the weather: 0 is fine, and more is worse. Being a
+// little underdressed is easier to live with, since layers add up.
+function misfit(piece, { feelsLike, raining }) {
+  if (piece.type === 'accessory') return 0; // these have rules of their own
+  const gap = piece.warmth - idealWarmth(feelsLike);
+  const tooWarm = piece.type === 'top' || piece.type === 'outerwear' ? 1.5 : 2;
+  const ruined = raining && !piece.rainOk && (piece.type === 'footwear' || piece.type === 'outerwear');
+  return Math.max(0, gap - tooWarm, -gap - 2) + (ruined ? 2 : 0);
 }
 
-// 5 below 40°F, down to 1 at 80°F and above.
-const idealWarmth = (feelsLike) => clamp(5 - (feelsLike - 40) / 10, 1, 5);
+// Everything that suits the weather or, failing that, whatever comes closest.
+function bestSuited(pieces, weather) {
+  const least = Math.min(...pieces.map((piece) => misfit(piece, weather)));
+  return { least, suited: pieces.filter((piece) => misfit(piece, weather) <= least) };
+}
 
 /* scoring */
 
@@ -104,15 +112,17 @@ function wornRecently(piece, now) {
 
 function score(pieces, { weather, formality, vibe, now }) {
   const loud = pieces.filter((piece) => piece.pattern === 'bold').length;
+  // Warmth is about the clothes, so accessories don't count towards it.
+  const clothes = pieces.filter((piece) => piece.type !== 'accessory');
   const ideal = idealWarmth(weather.feelsLike);
   let total = 3 * colorScore(pieces) + 2 * vibeScore(pieces);
   total -= 1.5 * Math.max(0, loud - 1);
-  total -= 0.8 * Math.abs(average(pieces.map((piece) => piece.warmth)) - ideal);
+  total -= 1.5 * average(clothes.map((piece) => Math.abs(piece.warmth - ideal)));
+  total -= 3 * average(clothes.map((piece) => misfit(piece, weather)));
   total -= 2 * average(pieces.map((piece) => wornRecently(piece, now)));
   total -= 0.5 * (new Set(pieces.map(level)).size - 1);
   if (formality) total += 3 * average(pieces.map((piece) => (piece.formality === formality ? 1 : 0)));
   if (vibe) total += 3 * average(pieces.map((piece) => (piece.vibes.includes(vibe) ? 1 : 0)));
-  if (weather.raining) total += pieces.some((piece) => piece.type === 'outerwear' && piece.rainOk) ? 1 : 0;
   return total;
 }
 
@@ -159,9 +169,7 @@ function accessoryOptions(outfit, accessories, context) {
     })
     .map((piece) => {
       const useful = piece.accessoryKind in WEATHER_ACCESSORIES ? 2 : 0;
-      // Warmth is about the clothes, so an accessory is judged as if it matched.
-      const neutralWarmth = { ...piece, warmth: average(outfit.map((other) => other.warmth)) };
-      return { piece, score: useful + score([...outfit, neutralWarmth], context) - before };
+      return { piece, score: useful + score([...outfit, piece], context) - before };
     })
     .sort((a, b) => b.score - a.score);
 }
@@ -182,10 +190,11 @@ function addAccessories(outfit, accessories, context, random) {
 const PLURAL = { top: 'tops', bottom: 'bottoms', outerwear: 'outerwear', footwear: 'footwear' };
 
 // options:
-//   weather   { feelsLike, raining, windy, sunny }, or null if unknown
+//   weather   { feelsLike, raining, snowing, windy, sunny }, or null if unknown
 //   formality, vibe   optional wishes
 //   keep      pieces that must stay (used when swapping one piece)
 //   avoid     ids not to use
+//   anyWeather   ignore the weather when narrowing down, though it still counts
 // Returns { pieces, notes }. pieces is empty when no outfit can be made.
 export function pickOutfit(wardrobe, options = {}) {
   const { formality, vibe, keep = [], avoid = [], random = Math.random, now = Date.now() } = options;
@@ -205,17 +214,17 @@ export function pickOutfit(wardrobe, options = {}) {
       continue;
     }
     const owned = usable.filter((piece) => piece.type === slot);
-    const suited = owned.filter((piece) => suitsWeather(piece, weather));
     if (!owned.length) {
       notes.push(`you have no ${avoid.length ? 'other ' : ''}${PLURAL[slot]} to choose from`);
       if (slot !== 'outerwear') return { pieces: [], notes };
       continue;
     }
-    if (!suited.length) notes.push(`none of your ${PLURAL[slot]} really suit this weather`);
+    const { least, suited } = options.anyWeather ? { least: 0, suited: owned } : bestSuited(owned, weather);
+    if (least > 0) notes.push(`none of your ${PLURAL[slot]} really suit this weather`);
     // Pieces matching the wishes come first, so the cap never drops them all.
     const wish = (piece) => (piece.formality === formality ? 1 : 0) + (piece.vibes.includes(vibe) ? 1 : 0);
     candidates.push(
-      shuffle(suited.length ? suited : owned, random).sort((a, b) => wish(b) - wish(a)).slice(0, PER_SLOT),
+      shuffle(suited, random).sort((a, b) => wish(b) - wish(a)).slice(0, PER_SLOT),
     );
   }
 
@@ -234,6 +243,12 @@ export function pickOutfit(wardrobe, options = {}) {
     // Enough of the best so far that a good match later isn't lost.
     partial = (i < candidates.length - 1 ? next.slice(0, 600) : next).map((option) => option.pieces);
   });
+  if (!ranked.length && !options.anyWeather) {
+    // The pieces that suit the weather clash in formality, so look at everything.
+    const result = pickOutfit(wardrobe, { ...options, anyWeather: true });
+    if (result.pieces.length) result.notes.unshift('your pieces for this weather don\'t go together, so this is the closest');
+    return result;
+  }
   if (!ranked.length) {
     return { pieces: [], notes: ['nothing you own goes together at the same formality yet'] };
   }
@@ -272,7 +287,7 @@ export function explain(pieces, weather) {
   if (weather) {
     const coat = pieces.find((piece) => piece.type === 'outerwear');
     const feels = `it feels like ${Math.round(weather.feelsLike)}°`;
-    if (coat && weather.raining) parts.push(`it's raining, so take the ${coat.name}`);
+    if (coat && weather.raining) parts.push(`it's ${weather.snowing ? 'snowing' : 'raining'}, so take the ${coat.name}`);
     else if (coat && weather.feelsLike < 60) parts.push(`${feels}, so take the ${coat.name}`);
     else if (coat && weather.windy) parts.push(`it's windy, so take the ${coat.name}`);
     else if (!coat && !needsOuterwear(weather)) parts.push(`${feels}, so no jacket needed`);
