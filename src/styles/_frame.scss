@@ -36,6 +36,16 @@
   a:hover {
     @include dots(currentColor);
   }
+
+  // An entry's title can be long, so it is cut short here. It is in full below.
+  [aria-current] {
+    display: inline-block;
+    max-width: min(100%, 26ch);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+    white-space: nowrap;
+  }
 }
 
 .tools {
@@ -322,7 +332,6 @@
   .sky,
   .tools,
   h1.name canvas,
-  .chart,
   .site-footer {
     display: none;
   }

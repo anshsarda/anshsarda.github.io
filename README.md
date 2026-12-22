@@ -12,8 +12,8 @@ My website. It is a Jekyll site that GitHub Pages builds from `main`.
 | the topics, the pages at the bottom | `_data/topics.yml` (plus a file in `musings/` and a line in `_config.yml`), `_data/nav.yml` |
 | the home page | `index.md` |
 
-An entry starts like this. Its place in the lists, the star chart, search and the
-feed all follow from it.
+An entry starts like this. Its place in the lists, search and the feed all
+follow from it.
 
 ```
 ---
@@ -46,7 +46,7 @@ npm run css          # or npm run css:watch
 - `assets/js/sky.js` draws the background, the stars and the change between night and day.
 - `assets/js/moon.js` works out tonight's moon.
 - `assets/js/site.js` runs the moon button, search, copying, and stars left by clicking the sky.
-- `assets/js/name.js`, `chart.js` and `life.js` each belong to one page: home, musings and cool/life.
+- `assets/js/name.js` and `life.js` each belong to one page: home and cool/life.
 - `assets/js/outfits.js` is the outfits tab. Its private half is in [`worker/`](worker/README.md).
 
 The pixel font is [Departure Mono](https://departuremono.com) by Helena Zhang, under
