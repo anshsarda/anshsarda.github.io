@@ -1,24 +1,10 @@
-// The weather outside, from Open-Meteo. https://open-meteo.com/en/docs lists the
-// fields and what each weather code means.
+// The weather in Lower Haight, from Open-Meteo. https://open-meteo.com/en/docs lists
+// the fields and what each weather code means.
 
-export const HOME = { latitude: 37.772, longitude: -122.431, name: 'lower haight' };
-
-// Two decimals is about a kilometre: close enough for weather, without telling
-// the forecast service which building you are in.
-const round = (degrees) => Math.round(degrees * 100) / 100;
-
-export function weatherUrl({ latitude, longitude }) {
-  return `https://api.open-meteo.com/v1/forecast?latitude=${round(latitude)}&longitude=${round(longitude)}`
-    + '&current=temperature_2m,apparent_temperature,precipitation,wind_speed_10m,wind_gusts_10m,weather_code,is_day'
-    + '&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto';
-}
-
-// What to call a place: home by its name, anywhere else just "where you are".
-export function placeName({ latitude, longitude }) {
-  const north = (latitude - HOME.latitude) * 111;
-  const east = (longitude - HOME.longitude) * 111 * Math.cos((HOME.latitude * Math.PI) / 180);
-  return Math.hypot(north, east) < 1.5 ? HOME.name : 'where you are';
-}
+export const PLACE = 'lower haight';
+export const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast?latitude=37.772&longitude=-122.431'
+  + '&current=temperature_2m,apparent_temperature,precipitation,wind_speed_10m,wind_gusts_10m,weather_code,is_day'
+  + '&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FLos_Angeles';
 
 function describeSky(code) {
   if (code <= 1) return 'clear';

@@ -1,8 +1,8 @@
 import {
   ACCESSORY_KINDS, FORMALITIES, PATTERNS, TYPES, VIBES, explain, pickOutfit, swapPiece,
 } from './outfit-picker.js';
-import { pixelize } from './pixelize.js';
-import { HOME, placeName, readWeather, weatherUrl } from './weather.js';
+import { mainColors, pixelize } from './pixelize.js';
+import { PLACE, WEATHER_URL, readWeather } from './weather.js';
 
 const $ = (id) => document.getElementById(id);
 const service = $('outfits').dataset.service.replace(/\/$/, '');
@@ -96,39 +96,16 @@ const WEATHER_LASTS = 60 * 60 * 1000; // after this an old reading is worse than
 let weatherAt = 0; // when the reading shown was taken
 let triedAt = 0;
 let checking = null;
-let here = HOME;
-
-// Moves "here" to where this device is. Without permission it stays at home.
-function locate() {
-  return new Promise((resolve) => {
-    if (!navigator.geolocation) {
-      resolve();
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(({ coords }) => {
-      const moved = weatherUrl(coords) !== weatherUrl(here);
-      here = { latitude: coords.latitude, longitude: coords.longitude };
-      // The answer can come long after the question, once you press allow.
-      if (moved && !checking) checkWeather();
-      resolve();
-    }, () => resolve(), { timeout: 8000, maximumAge: 10 * 60 * 1000 });
-  });
-}
-
-const pause = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
 
 async function readSky() {
   triedAt = Date.now();
-  // Don't hold the weather up while the browser is still asking.
-  await Promise.race([locate(), pause(2000)]);
-  const place = here;
   try {
-    const response = await fetch(weatherUrl(place), { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    const response = await fetch(WEATHER_URL, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
     if (!response.ok) throw new Error(`weather answered ${response.status}`);
     weather = readWeather((await response.json()).current);
     weatherAt = Date.now();
     const parts = [
-      placeName(place), `${Math.round(weather.temperature)}°F`,
+      PLACE, `${Math.round(weather.temperature)}°F`,
       `feels like ${Math.round(weather.feelsLike)}°`, weather.sky,
     ];
     if (weather.windy) parts.push('windy');
@@ -140,19 +117,14 @@ async function readSky() {
     console.warn('weather failed:', error);
     if (Date.now() - weatherAt > WEATHER_LASTS) {
       weather = null;
-      $('weather').textContent = "the weather isn't available right now";
+      $('weather').textContent = `${PLACE} · the weather isn't available right now`;
     }
   }
-  return place;
 }
 
 // One check at a time; everyone who asks meanwhile gets the same answer.
 function checkWeather() {
-  checking ||= readSky().then((place) => {
-    checking = null;
-    if (weatherUrl(place) !== weatherUrl(here)) return checkWeather(); // you were found meanwhile
-    return undefined;
-  });
+  checking ||= readSky().finally(() => { checking = null; });
   return checking;
 }
 
@@ -172,14 +144,18 @@ const photos = new Map(); // piece id -> promise of a data URL
 
 const SHARP = 8; // drawn this many times larger, so scaling keeps every pixel the same size
 
-// Done whenever a photo is shown, not when it is saved. The service keeps the
-// plain photo, so older pieces match too and the look can still change.
-async function asPixels(url) {
+async function readPixels(url) {
   const photo = new Image();
   photo.src = url;
   await photo.decode();
   const { width, height } = photo;
-  const small = pixelize(draw(photo, width, height).getContext('2d').getImageData(0, 0, width, height));
+  return draw(photo, width, height).getContext('2d').getImageData(0, 0, width, height);
+}
+
+// Done whenever a photo is shown, not when it is saved. The service keeps the
+// plain photo, so older pieces match too and the look can still change.
+async function asPixels(url) {
+  const small = pixelize(await readPixels(url));
   const canvas = el('canvas', { width: small.width, height: small.height });
   canvas.getContext('2d').putImageData(new ImageData(small.data, small.width, small.height), 0, 0);
   const large = el('canvas', { width: small.width * SHARP, height: small.height * SHARP });
@@ -456,14 +432,20 @@ async function cutOut(canvas) {
   return { photo: toStored(canvas), cut: false };
 }
 
-async function recognize(canvas) {
+// Resolves to { tags }, or { problem } saying why there are none.
+async function recognize(photo) {
   try {
-    const response = await call('/tag', { method: 'POST', json: { photo: canvas.toDataURL('image/jpeg', 0.85) } });
-    return await response.json();
+    return { tags: await (await call('/tag', { method: 'POST', json: { photo } })).json() };
   } catch (error) {
     console.warn('tagging failed:', error);
-    return null;
+    return { problem: error.message };
   }
+}
+
+// What can be told without Claude: only the colors, and only once cut out.
+async function guess(photo) {
+  const colors = mainColors(await readPixels(photo));
+  return colors.length ? { ...BLANK, colors } : BLANK;
 }
 
 /* adding and editing */
@@ -536,6 +518,8 @@ function edit(piece) {
   $('editor-photo').className = '';
   loadPhoto($('editor-photo'), piece);
   $('save').disabled = false;
+  $('refill').hidden = false;
+  $('refill').disabled = false;
   $('delete').hidden = false;
   delete $('delete').dataset.sure;
   $('cancel').textContent = 'cancel';
@@ -558,6 +542,7 @@ async function addNext() {
   img.className = 'working';
   $('editor-fields').replaceChildren();
   $('save').disabled = true;
+  $('refill').hidden = true;
   $('delete').hidden = true;
   $('cancel').textContent = queue.length ? 'skip' : 'cancel';
   show('editor');
@@ -567,18 +552,21 @@ async function addNext() {
     const canvas = await readPhoto(file);
     if (editing !== current) return;
     img.src = canvas.toDataURL('image/jpeg', 0.8);
-    const [{ photo, cut }, tags] = await Promise.all([cutOut(canvas), recognize(canvas)]);
-    const pixels = await asPixels(photo);
+    current.original = canvas.toDataURL('image/jpeg', 0.85);
+    const [{ photo, cut }, { tags, problem }] = await Promise.all([cutOut(canvas), recognize(current.original)]);
+    const [pixels, details] = await Promise.all([asPixels(photo), tags || (cut ? guess(photo) : BLANK)]);
     if (editing !== current) return;
     current.photo = photo;
     current.pixels = pixels;
     img.src = pixels;
     img.className = '';
-    fillEditor(tags || BLANK);
+    fillEditor(details);
+    $('refill').hidden = false;
+    $('refill').disabled = false;
     $('save').disabled = false;
     const problems = [];
     if (!cut) problems.push("the background couldn't be removed, so this is the whole photo");
-    if (!tags) problems.push("it couldn't be recognized, so fill in the details yourself");
+    if (!tags) problems.push(`${details === BLANK ? "the details couldn't be" : 'only the colors were'} filled in (${problem})`);
     say(count + (problems.length ? `${problems.join('; ')}.` : 'check the details, then save.'));
   } catch (error) {
     if (editing !== current) return;
@@ -601,6 +589,24 @@ function finishEditing() {
 }
 
 $('cancel').addEventListener('click', finishEditing);
+
+// For pieces saved without details, or another try when the first one failed.
+$('refill').addEventListener('click', async () => {
+  const current = editing;
+  $('refill').disabled = true;
+  say('working out what it is…');
+  let result;
+  try {
+    const photo = current.original || await (await call(`/pieces/${current.piece.id}/photo`)).text();
+    result = await recognize(photo);
+  } catch (error) {
+    result = { problem: error.message };
+  }
+  if (editing !== current) return;
+  if (result.tags) fillEditor(result.tags);
+  $('refill').disabled = false;
+  say(result.tags ? 'check the details, then save.' : `the details couldn't be filled in (${result.problem}).`);
+});
 
 $('editor').addEventListener('submit', async (event) => {
   event.preventDefault();

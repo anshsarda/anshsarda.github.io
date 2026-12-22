@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pixelize } from '../assets/js/pixelize.js';
+import { mainColors, pixelize } from '../assets/js/pixelize.js';
 
 function photo(width, height, color) {
   const data = new Uint8ClampedArray(width * height * 4);
@@ -49,4 +49,14 @@ test('uses a few flat colors, and a small bright detail survives', () => {
 
 test('an empty photo gives an empty picture', () => {
   assert.ok(pixelize(photo(50, 50, () => [0, 0, 0, 0])).data.every((value) => value === 0));
+});
+
+test('main colors: the largest first, ignoring shadows and specks', () => {
+  const near = (hex, color) => [1, 3, 5].every((at, i) => Math.abs(parseInt(hex.slice(at, at + 2), 16) - color[i]) < 30);
+  const stripes = mainColors(photo(300, 300, (x) => (x < 200 ? [30, 60, 140, 255] : [240, 240, 235, 255])));
+  assert.equal(stripes.length, 2);
+  assert.ok(near(stripes[0], [30, 60, 140]) && near(stripes[1], [240, 240, 235]), stripes.join());
+  const folds = mainColors(photo(300, 300, (x, y) => (x < 9 && y < 9 ? [255, 0, 0, 255] : [120 + (x % 60), 30, 40, 255])));
+  assert.equal(folds.length, 1);
+  assert.deepEqual(mainColors(photo(50, 50, () => [0, 0, 0, 0])), []);
 });

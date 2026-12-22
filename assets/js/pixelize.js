@@ -100,6 +100,27 @@ function choosePalette(colors, size) {
   return palette;
 }
 
+// The one to three colors that cover the most, as hex, the largest first.
+// Lightness counts for less here, so folds and shadows aren't colors of their own.
+export function mainColors(photo) {
+  const solid = toGrid(photo, Math.min(COLUMNS, photo.width), Math.min(ROWS, photo.height)).filter(Boolean);
+  if (!solid.length) return [];
+  const palette = choosePalette(solid, 8);
+  const counts = palette.map(() => 0);
+  for (const color of solid) counts[nearest(color, palette)]++;
+  const groups = [];
+  for (const i of [...palette.keys()].sort((a, b) => counts[b] - counts[a])) {
+    const flat = [palette[i][0] / 2, palette[i][1], palette[i][2]];
+    const same = groups.find((group) => distance(group.flat, flat) < 0.008);
+    if (same) same.count += counts[i];
+    else groups.push({ flat, color: palette[i], count: counts[i] });
+  }
+  return groups.filter(({ count }) => count >= solid.length * 0.08)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 3)
+    .map(({ color }) => `#${toRgb(color).map((value) => value.toString(16).padStart(2, '0')).join('')}`);
+}
+
 // Takes { data, width, height } as canvases give it, and returns the same shape
 // with one entry per drawn pixel.
 export function pixelize(photo) {
