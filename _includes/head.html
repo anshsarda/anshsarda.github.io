@@ -1,10 +1,9 @@
 {% assign sparkle = "⋆˚☆˖°⋆｡° ✮˖ ࣪ ⊹⋆.˚" %}
-{% if page.nav == "home" %}{% assign tab = site.username %}{% else %}{% assign tab = page.title | downcase %}{% endif %}
 {% assign about = page.description | default: site.description | strip_html | strip_newlines | truncate: 160 %}
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ tab | escape }} {{ sparkle }}</title>
+  <title>{{ sparkle }}</title>
   <meta name="description" content="{{ about | escape }}">
   <link rel="canonical" href="{{ page.url | absolute_url }}">
   {% if page.noindex %}<meta name="robots" content="noindex">{% endif %}
