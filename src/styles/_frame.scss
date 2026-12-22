@@ -324,13 +324,13 @@
 
   .sky,
   .tools,
-  .name canvas,
+  h1.name canvas,
   .chart,
   .site-footer {
     display: none;
   }
 
-  .name.drawn span {
+  h1.name.drawn span {
     opacity: 1;
   }
 }
