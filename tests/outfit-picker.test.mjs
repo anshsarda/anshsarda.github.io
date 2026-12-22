@@ -1,0 +1,145 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  accentHues, colorScore, explain, formalityAgrees, isNeutral, pickOutfit, swapPiece,
+} from '../assets/js/outfit-picker.js';
+
+let nextId = 0;
+const piece = (type, extra = {}) => ({
+  id: `p${nextId++}`, name: `${type} ${nextId}`, type, formality: 'casual', colors: ['#111111'], pattern: 'solid',
+  vibes: ['minimal'], warmth: 3, rainOk: true, accessoryKind: type === 'accessory' ? 'other' : 'none', lastWorn: null, ...extra,
+});
+const cold = { feelsLike: 46, raining: false, windy: false, sunny: false };
+const mild = { feelsLike: 64, raining: false, windy: false, sunny: false };
+const hot = { feelsLike: 82, raining: false, windy: false, sunny: true };
+const rain = { feelsLike: 58, raining: true, windy: false, sunny: false };
+
+const many = (run) => Array.from({ length: 200 }, run);
+const types = (outfit) => outfit.pieces.map((p) => p.type).sort();
+const basics = () => [piece('top'), piece('bottom'), piece('footwear')];
+
+test('clothing neutrals are neutral and brights are not', () => {
+  for (const color of ['#000000', '#ffffff', '#808080', '#1f2a44', '#6b4a2f', '#c8b08a', '#f4ecd8', '#5b7393']) assert.ok(isNeutral(color), color);
+  for (const color of ['#c0392b', '#2ecc71', '#f1c40f', '#8e44ad', '#2a6fdb', '#7a1f2b']) assert.ok(!isNeutral(color), color);
+});
+
+test('one accent beats a clash, and three accents score nothing', () => {
+  const of = (...colors) => colors.map((c) => piece('top', { colors: [c] }));
+  assert.ok(colorScore(of('#c0392b', '#2ecc71')) < 0.5);
+  assert.equal(colorScore(of('#c0392b', '#111111')), 1);
+  assert.equal(colorScore(of('#c0392b', '#2ecc71', '#2a6fdb')), 0);
+  assert.equal(accentHues(of('#c0392b', '#b03a2e')).length, 1);
+});
+
+test('needs a top, bottom and shoes, and says what is missing', () => {
+  const outfit = pickOutfit([piece('top'), piece('bottom')], { weather: mild });
+  assert.deepEqual(outfit.pieces, []);
+  assert.match(outfit.notes[0], /footwear/);
+  assert.deepEqual(pickOutfit([], { weather: mild }).pieces, []);
+});
+
+test('outerwear appears when it is cold, wet or windy, and not otherwise', () => {
+  const wardrobe = [...basics(), piece('outerwear')];
+  assert.ok(types(pickOutfit(wardrobe, { weather: cold })).includes('outerwear'));
+  assert.ok(types(pickOutfit(wardrobe, { weather: rain })).includes('outerwear'));
+  assert.ok(types(pickOutfit(wardrobe, { weather: { ...mild, windy: true } })).includes('outerwear'));
+  assert.ok(!types(pickOutfit(wardrobe, { weather: mild })).includes('outerwear'));
+});
+
+test('still dresses you without outerwear, with a note', () => {
+  const outfit = pickOutfit(basics(), { weather: cold });
+  assert.equal(outfit.pieces.length, 3);
+  assert.match(outfit.notes[0], /outerwear/);
+});
+
+test('rain rules out shoes that rain would ruin, unless they are all you own', () => {
+  const suede = piece('footwear', { rainOk: false });
+  const wardrobe = [...basics(), suede];
+  for (const outfit of many(() => pickOutfit(wardrobe, { weather: rain }))) assert.ok(!outfit.pieces.includes(suede));
+  const only = pickOutfit([piece('top'), piece('bottom'), suede, piece('outerwear')], { weather: rain });
+  assert.ok(only.pieces.includes(suede));
+  assert.match(only.notes[0], /footwear/);
+});
+
+test('heavy pieces stay home when it is hot', () => {
+  const wool = piece('top', { warmth: 5 });
+  for (const outfit of many(() => pickOutfit([...basics(), wool], { weather: hot }))) assert.ok(!outfit.pieces.includes(wool));
+});
+
+test('formal never meets casual, accessories included', () => {
+  const wardrobe = ['casual', 'semiformal', 'formal'].flatMap((formality) =>
+    ['top', 'bottom', 'footwear', 'outerwear', 'accessory'].map((type) => piece(type, { formality })));
+  for (const outfit of many(() => pickOutfit(wardrobe, { weather: cold }))) assert.ok(formalityAgrees(outfit.pieces));
+});
+
+test('asking for a formality or vibe is honored when possible', () => {
+  const wardrobe = ['casual', 'formal'].flatMap((formality) =>
+    ['top', 'bottom', 'footwear'].map((type) => piece(type, { formality, vibes: [formality === 'formal' ? 'classic' : 'sporty'] })));
+  for (const outfit of many(() => pickOutfit(wardrobe, { weather: mild, formality: 'formal' }))) {
+    assert.ok(outfit.pieces.every((p) => p.formality === 'formal'));
+  }
+  for (const outfit of many(() => pickOutfit(wardrobe, { weather: mild, vibe: 'sporty' }))) {
+    assert.ok(outfit.pieces.every((p) => p.vibes.includes('sporty')));
+  }
+});
+
+test('at most two accessories, never two of a kind, and only in season', () => {
+  const kinds = ['scarf', 'scarf', 'beanie', 'hat', 'sunglasses', 'umbrella', 'watch', 'bag'];
+  const wardrobe = [...basics(), piece('outerwear'), ...kinds.map((accessoryKind) => piece('accessory', { accessoryKind }))];
+  for (const weather of [cold, mild, hot, rain]) {
+    for (const outfit of many(() => pickOutfit(wardrobe, { weather }))) {
+      const worn = outfit.pieces.filter((p) => p.type === 'accessory').map((p) => p.accessoryKind);
+      assert.ok(worn.length <= 2);
+      assert.equal(new Set(worn).size, worn.length);
+      assert.ok(!(worn.includes('hat') && worn.includes('beanie')));
+      if (weather !== cold) assert.ok(!worn.includes('scarf') && !worn.includes('beanie'));
+      if (weather !== rain) assert.ok(!worn.includes('umbrella'));
+      if (weather !== hot) assert.ok(!worn.includes('sunglasses'));
+    }
+  }
+});
+
+test('pieces worn yesterday give way to equal ones', () => {
+  const now = Date.now();
+  const worn = piece('top', { lastWorn: now - 24 * 60 * 60 * 1000 });
+  const wardrobe = [...basics(), worn];
+  const times = many(() => pickOutfit(wardrobe, { weather: mild, now })).filter((o) => o.pieces.includes(worn)).length;
+  assert.ok(times < 80, `worn again ${times} of 200 times`);
+});
+
+test('pressing select again gives variety', () => {
+  const wardrobe = [...basics(), ...basics(), ...basics()];
+  const seen = new Set(many(() => pickOutfit(wardrobe, { weather: mild }).pieces.map((p) => p.id).join()));
+  assert.ok(seen.size >= 5);
+});
+
+test('swapping changes one piece and keeps the rest', () => {
+  const wardrobe = [...basics(), ...basics(), piece('accessory', { accessoryKind: 'watch' }), piece('accessory', { accessoryKind: 'bag' }), piece('accessory', { accessoryKind: 'belt' })];
+  for (const type of ['top', 'bottom', 'footwear', 'accessory']) {
+    const { pieces } = pickOutfit(wardrobe, { weather: mild });
+    const old = pieces.find((p) => p.type === type);
+    const swapped = swapPiece(wardrobe, pieces, old, { weather: mild }).pieces;
+    assert.equal(swapped.length, pieces.length);
+    assert.ok(!swapped.includes(old));
+    assert.equal(swapped.filter((p) => pieces.includes(p)).length, pieces.length - 1);
+    assert.equal(new Set(swapped).size, swapped.length);
+  }
+  const single = basics();
+  const result = swapPiece(single, single, single[0], { weather: mild });
+  assert.deepEqual(result.pieces, single);
+  assert.match(result.notes[0], /no other tops/);
+});
+
+test('works without weather, and explains itself', () => {
+  const outfit = pickOutfit(basics(), { weather: null });
+  assert.equal(outfit.pieces.length, 3);
+  assert.equal(explain(outfit.pieces, null), 'the colors are all neutral; everything is minimal.');
+  assert.match(explain(outfit.pieces, mild), /no jacket needed/);
+});
+
+test('a large wardrobe is still quick', () => {
+  const wardrobe = Array.from({ length: 600 }, (_, i) => piece(['top', 'bottom', 'footwear', 'outerwear', 'accessory'][i % 5]));
+  const start = performance.now();
+  pickOutfit(wardrobe, { weather: cold });
+  assert.ok(performance.now() - start < 1000);
+});
