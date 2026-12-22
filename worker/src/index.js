@@ -82,6 +82,14 @@ async function cutout(request, env) {
   return result.response();
 }
 
+// Said on the page, so whoever owns the wardrobe knows what to fix.
+function whyClaudeFailed(error) {
+  if (error instanceof Anthropic.AuthenticationError) return 'the Claude API key was not accepted';
+  if (error.type === 'billing_error' || /credit balance/i.test(error.message)) return 'the Claude account is out of credit';
+  if (error instanceof Anthropic.RateLimitError) return 'Claude is busy, try again in a minute';
+  return `Claude could not answer${error.status ? ` (${error.status})` : ''}`;
+}
+
 async function tag(request, env) {
   const { photo } = await readJson(request, MAX_PHOTO);
   if (typeof photo !== 'string' || !PHOTO.test(photo)) throw new HttpError(400, 'expected a photo');
@@ -89,21 +97,28 @@ async function tag(request, env) {
 
   const [header, data] = photo.split(',');
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL });
-  const response = await client.beta.messages.create({
-    model: 'claude-opus-5-6',
-    max_tokens: 8000,
-    // If a safety check wrongly declines a photo, another model answers instead.
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: TAG_SCHEMA } },
-    messages: [{
-      role: 'user',
-      content: [
-        { type: 'image', source: { type: 'base64', media_type: header.slice(5, -7), data } },
-        { type: 'text', text: TAG_PROMPT },
-      ],
-    }],
-  });
+  let response;
+  try {
+    response = await client.beta.messages.create({
+      model: 'claude-opus-5-6',
+      max_tokens: 8000,
+      // If a safety check wrongly declines a photo, another model answers instead.
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: TAG_SCHEMA } },
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: header.slice(5, -7), data } },
+          { type: 'text', text: TAG_PROMPT },
+        ],
+      }],
+    });
+  } catch (error) {
+    if (!(error instanceof Anthropic.APIError)) throw error;
+    console.error(error);
+    throw new HttpError(502, whyClaudeFailed(error));
+  }
 
   const text = response.content.filter((block) => block.type === 'text').map((block) => block.text).join('');
   const tags = response.stop_reason === 'end_turn' ? cleanTags(JSON.parse(text)) : null;
