@@ -1,0 +1,6 @@
+---
+layout: default
+---
+{% include topics.html %}
+{% assign posts = site.musings | where: "topic", page.topic | sort: "date" | reverse %}
+{% if posts.size > 0 %}{% include entries.html posts=posts years=true %}{% else %}<p class="nothing">nothing here yet</p>{% endif %}

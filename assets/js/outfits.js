@@ -155,7 +155,7 @@ function loadPhoto(img, piece) {
 
 /* the rack */
 
-const HANGER = '<svg viewBox="0 0 112 44" aria-hidden="true"><path d="M50 9a6 6 0 1 1 8 6c-2 1-2 3-2 6M56 21 8 40h96z"/></svg>';
+const HANGER = '<svg viewBox="0 0 112 44" aria-hidden="true"><path d="M50 10V6h3V3h6v3h3v5h-4v9h6v3h8v3h8v3h8v3h8v3h8v5H8v-5h8v-3h8v-3h8v-3h8v-3h8v-3h6v-9"/></svg>';
 const rack = $('rack');
 const seen = new IntersectionObserver((entries) => {
   for (const { isIntersecting, target } of entries) {

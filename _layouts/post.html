@@ -1,0 +1,25 @@
+---
+layout: default
+---
+{% assign entries = site.musings | sort: "date" | reverse %}
+{% for entry in entries %}{% if entry.url == page.url %}
+{% assign older = entries[forloop.index] %}
+{% if forloop.first == false %}{% assign before = forloop.index0 | minus: 1 %}{% assign newer = entries[before] %}{% endif %}
+{% endif %}{% endfor %}
+{% assign minutes = content | strip_html | number_of_words | divided_by: 220 | at_least: 1 %}
+<article class="post">
+  <header class="post-header">
+    <p class="gutter"><time datetime="{{ page.date | date: "%Y-%m-%d" }}">{{ page.date | date: "%m/%d/%y" }}</time><span>{{ minutes }} min read</span></p>
+    <h1>{{ page.title }}</h1>
+  </header>
+  <div class="prose">
+    {{ content }}
+  </div>
+</article>
+
+{% if newer or older %}
+<nav class="more" aria-label="more entries">
+  {% if newer %}<a href="{{ newer.url | relative_url }}" rel="next"><span class="label">newer</span>{{ newer.title }}</a>{% endif %}
+  {% if older %}<a href="{{ older.url | relative_url }}" rel="prev" class="older"><span class="label">older</span>{{ older.title }}</a>{% endif %}
+</nav>
+{% endif %}

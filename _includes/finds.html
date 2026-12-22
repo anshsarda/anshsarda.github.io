@@ -1,0 +1,13 @@
+{% if include.list %}
+<ul class="finds">
+  {% for find in include.list %}
+  <li>
+    <h2>{% if find.url %}<a href="{{ find.url }}">{{ find.title }}</a>{% else %}{{ find.title }}{% endif %}</h2>
+    {% if find.by %}<p class="where">{{ find.by }}</p>{% endif %}
+    {% if find.note %}<p class="note">{{ find.note }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="nothing">nothing here yet</p>
+{% endif %}

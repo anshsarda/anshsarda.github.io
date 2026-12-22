@@ -3,6 +3,9 @@ layout: default
 nav: outfits
 title: Outfits
 permalink: /outfits/
+scripts: [outfits]
+sitemap: false
+noindex: true
 ---
 
 <div class="outfits" id="outfits" data-service="{{ site.outfits_service }}">
@@ -10,8 +13,8 @@ permalink: /outfits/
 
   <form class="unlock" id="unlock" hidden>
     <input type="text" name="username" value="outfits" autocomplete="username" hidden>
-    <label for="password">password</label>
-    <input id="password" type="password" autocomplete="current-password" required>
+    <label for="password">this wardrobe is private</label>
+    <input id="password" type="password" aria-label="password" autocomplete="current-password" placeholder="password" required>
     <button type="submit">unlock</button>
   </form>
 
@@ -54,5 +57,3 @@ permalink: /outfits/
 
   <p class="status" id="status" role="status"></p>
 </div>
-
-<script type="module" src="{{ "/assets/js/outfits.js" | prepend: site.baseurl }}"></script>

@@ -1,58 +1,196 @@
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
-body,
-code, kbd, pre, samp,
-button, input, optgroup, select, textarea {
-  font-family: $font;
-}
-
 html {
-  margin: 0;
   min-height: 100%;
-  background: linear-gradient(180deg, $purple-top, $black-bottom);
-  background-attachment: fixed;
+  // What shows if the sky can't be drawn.
+  background: linear-gradient(180deg, var(--top), var(--ground)) fixed var(--ground);
+  color: var(--ink);
+  font-family: var(--pixel);
+  font-size: 103.125%; // 16.5px
+  // The font has one weight and no slant, and faked ones smear its pixels.
+  font-synthesis: none;
+  scrollbar-color: var(--line) transparent;
+  -webkit-text-size-adjust: 100%;
+  // Keyboard focus never lands behind the bar at the foot of the page.
+  scroll-padding: 2rem 0 7rem;
+  transition: --ink 0.5s linear, --faint 0.5s linear, --ground 0.6s linear;
 }
 
 body {
-  margin: 0 0 0 25vw;
-  width: 50vw;
-  min-height: 100vh;
-  padding: $page-margin 0 ($page-margin * 2) 0;
-  background: transparent;
-  color: $cream;
-  font-size: 1.05rem;
-}
-
-.site-header {
-  margin-bottom: 2.5rem;
-}
-
-.site-header h1 {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-
-.top-links {
-  margin-bottom: 2rem;
-}
-
-p {
   line-height: 1.6;
-  text-align: justify;
+  overflow-wrap: break-word;
 }
 
-em {
-  color: rgba($cream, 0.7);
+strong,
+b {
+  background: var(--wash);
+  box-shadow: 0 0 0 0.2em var(--wash);
+}
+
+code,
+kbd,
+pre,
+samp,
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font-family: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.site-main:focus {
+  outline: none;
+}
+
+.sky {
+  position: fixed;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  position: absolute;
+  z-index: 10;
+  top: 0.5rem;
+  left: 0.5rem;
+  padding: 0.5rem 0.9rem;
+  background: var(--ink);
+  color: var(--ground);
+  text-decoration: none;
+
+  &:not(:focus) {
+    transform: translateY(-200%);
+  }
 }
 
 a {
-  color: $cream;
+  color: inherit;
   text-decoration: none;
 }
 
-a:hover {
-  text-decoration: underline;
+p,
+h1,
+h2 {
+  margin: 0;
+}
+
+p {
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+
+em {
+  color: var(--faint);
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Links inside text, and the few that stand alone: a dotted line that fills in.
+.site-main p a,
+.prose a,
+.elsewhere a,
+.elsewhere button,
+.finds h2 a {
+  padding-bottom: 3px;
+  background:
+    linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat,
+    repeating-linear-gradient(90deg, var(--faint) 0 2px, transparent 2px 6px) 0 100% / 100% 2px no-repeat;
+  transition: background-size 0.35s steps(12);
+
+  &:hover,
+  &:focus-visible {
+    background-size: 100% 2px, 100% 2px;
+  }
+}
+
+.label {
+  color: var(--faint);
+  font-size: 13.75px;
+  font-weight: 400;
+}
+
+.nothing {
+  color: var(--faint);
+}
+
+/* moving between pages */
+
+@view-transition {
+  navigation: auto;
+}
+
+.site-main {
+  view-transition-name: page;
+}
+
+::view-transition-group(*) {
+  animation-duration: 0.35s;
+  animation-timing-function: var(--ease);
+}
+
+::view-transition-old(page) {
+  animation: leave 0.12s linear both;
+}
+
+::view-transition-new(page) {
+  animation: arrive 0.35s 0.08s var(--ease) both;
+}
+
+@keyframes leave {
+  to { opacity: 0; }
+}
+
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -1,0 +1,23 @@
+---
+layout: null
+sitemap: false
+---
+{% assign posts = site.musings | sort: "date" | reverse | slice: 0, 20 %}<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>{{ site.title }}: musings</title>
+  <link href="{{ "/feed.xml" | absolute_url }}" rel="self"/>
+  <link href="{{ "/musings/" | absolute_url }}"/>
+  <id>{{ "/musings/" | absolute_url }}</id>
+  <updated>{{ posts.first.date | default: site.time | date_to_xmlschema }}</updated>
+  <author><name>{{ site.title }}</name></author>
+  {% for post in posts %}
+  <entry>
+    <title>{{ post.title | xml_escape }}</title>
+    <link href="{{ post.url | absolute_url }}"/>
+    <id>{{ post.url | absolute_url }}</id>
+    <updated>{{ post.date | date_to_xmlschema }}</updated>
+    <category term="{{ post.topic }}"/>
+    <content type="html">{{ post.content | markdownify | xml_escape }}</content>
+  </entry>
+  {% endfor %}
+</feed>

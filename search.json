@@ -1,0 +1,7 @@
+---
+layout: null
+sitemap: false
+---
+{% assign posts = site.musings | sort: "date" | reverse %}[{% for post in posts %}
+{"title": {{ post.title | append: "" | jsonify }}, "kind": {{ post.topic | append: "" | jsonify }}, "url": {{ post.url | relative_url | jsonify }}, "text": {{ post.content | strip_html | normalize_whitespace | jsonify }}}{% unless forloop.last %},{% endunless %}{% endfor %}
+]

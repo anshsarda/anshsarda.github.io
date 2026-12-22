@@ -1,0 +1,338 @@
+/* The middle half of the window holds everything. The left quarter holds dates,
+   the right quarter the moon. */
+
+.site-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 0 var(--side);
+}
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3rem;
+  margin: 2.25rem 0 3.5rem;
+  font-size: 13.75px;
+}
+
+.crumbs {
+  color: var(--faint);
+  line-height: 1.9;
+
+  a:first-child {
+    color: var(--ink);
+  }
+
+  a:hover,
+  [aria-current] {
+    color: var(--ink);
+  }
+
+  a:hover {
+    @include dots(currentColor);
+  }
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin-left: auto;
+}
+
+.find {
+  padding: 0.6rem 0;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  font: inherit;
+
+  kbd {
+    display: inline-block;
+    min-width: 1.6em;
+    margin-left: 0.35em;
+    border: 1px solid var(--line);
+    font: inherit;
+    line-height: 1.5;
+    text-align: center;
+  }
+
+  &:hover {
+    color: var(--ink);
+
+    kbd {
+      border-color: currentColor;
+    }
+  }
+}
+
+.moon {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  font: inherit;
+
+  canvas {
+    display: block;
+    width: 58px;
+    height: 58px;
+    image-rendering: pixelated;
+    transition: transform 0.4s var(--ease);
+  }
+
+  &:hover canvas {
+    transform: translateY(-3px);
+  }
+
+  &:active canvas {
+    transform: translateY(1px);
+  }
+}
+
+.moon-name {
+  position: absolute;
+  top: calc(100% + 0.75rem);
+  left: 50%;
+  opacity: 0;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  transition: opacity 0.2s linear;
+
+  .moon:hover &,
+  .moon:focus-visible & {
+    opacity: 1;
+  }
+}
+
+.site-main {
+  flex: 1 0 auto;
+  padding-bottom: 5rem;
+}
+
+.site-footer {
+  position: sticky;
+  z-index: 5;
+  bottom: 0;
+  margin: 0 calc(-1 * var(--side));
+  padding: 2.5rem var(--side) calc(1.4rem + env(safe-area-inset-bottom));
+  // The foot of the sky, so the page slips behind it as it scrolls.
+  background: linear-gradient(transparent, var(--ground) 2.5rem);
+  font-size: 16.5px;
+  pointer-events: none;
+}
+
+.links {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--line);
+  pointer-events: auto;
+
+  a {
+    position: relative;
+    display: block;
+    padding: 0.7rem 0;
+    color: var(--faint);
+    line-height: 1.4;
+    transition: color 0.15s linear;
+
+    &:hover {
+      color: var(--ink);
+    }
+  }
+
+  a.current {
+    color: var(--ink);
+
+    &::before {
+      @include star(13px);
+      position: absolute;
+      top: calc(-0.35rem - 7px);
+      left: calc(50% - 6.5px);
+      view-transition-name: marker;
+    }
+  }
+}
+
+/* what sits in the left quarter on a wide window, and above its row on a narrow one */
+
+.gutter {
+  color: var(--faint);
+  font-size: 13.75px;
+}
+
+@media (min-width: 901px) {
+  .gutter {
+    position: absolute;
+    right: calc(100% + 1.75rem);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .moon {
+    position: absolute;
+    top: 2.25rem;
+    right: calc(var(--side) / 2 - 58px);
+
+    canvas {
+      width: 116px;
+      height: 116px;
+    }
+  }
+}
+
+@media (max-width: 900px) {
+  .site-header {
+    margin: 1.25rem 0 2.5rem;
+  }
+
+  // Touch screens have no hover to reveal it, and no slash key.
+  .moon-name,
+  .find kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .crumbs {
+    font-size: 11px;
+  }
+
+  .site-header,
+  .tools {
+    gap: 0.9rem;
+  }
+
+  .site-footer {
+    font-size: clamp(11px, 3.45vw, 13.75px);
+  }
+
+  .links a {
+    padding: 0.95rem 0;
+  }
+}
+
+/* search */
+
+.finder {
+  width: min(34rem, calc(100vw - 2.5rem));
+  max-height: min(32rem, 76dvh);
+  margin: 14vh auto auto;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  background: var(--panel);
+  color: var(--ink);
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+    animation: open 0.22s var(--ease);
+  }
+
+  &::backdrop {
+    background: color-mix(in srgb, var(--ground) 62%, transparent);
+  }
+
+  input {
+    width: 100%;
+    padding: 1.1rem 1.25rem;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+    font-size: 16.5px;
+    outline: none;
+
+    &::placeholder {
+      color: var(--faint);
+      opacity: 1;
+    }
+  }
+
+  ul {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.5rem 0;
+  }
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 0.4rem 1.25rem;
+    font-size: 13.75px;
+    cursor: pointer;
+
+    span:first-child {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    &[aria-selected="true"] {
+      background: var(--ink);
+      color: var(--panel);
+    }
+
+    &[aria-selected="true"] .kind {
+      color: inherit;
+    }
+  }
+
+  .kind {
+    flex: none;
+    color: var(--faint);
+  }
+}
+
+.finder-none:not(:empty) {
+  padding: 0 1.25rem 1.1rem;
+  color: var(--faint);
+  font-size: 13.75px;
+}
+
+@keyframes open {
+  from { opacity: 0; transform: translateY(-10px); }
+}
+
+@media print {
+  :root,
+  :root[data-sky="day"] {
+    --ink: #000;
+    --faint: #444;
+    --line: #999;
+    --ground: #fff;
+    transition: none;
+  }
+
+  html {
+    background: #fff;
+    color-scheme: light;
+  }
+
+  .sky,
+  .tools,
+  h1.name canvas,
+  .chart,
+  .site-footer {
+    display: none;
+  }
+
+  h1.name.drawn span {
+    opacity: 1;
+  }
+}
+
+// Both need JavaScript, so without it they stay out of the way.
+html:not(.js) .tools {
+  visibility: hidden;
+}
