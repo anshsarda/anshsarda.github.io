@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 import { musingFile } from '../assets/js/musing-file.js';
 import { publishMusing } from '../worker/src/musings.js';
 
 const musing = { title: 'Fog, again', topic: 'world', text: 'It came in.', date: '2026-12-22' };
-const env = { GITHUB_TOKEN: 'test', GITHUB_REPO: 'someone/site' };
+const env = { GITHUB_TOKEN: 'test', GITHUB_REPO: 'someone/site', MUSING_TOPICS: 'world,food' };
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
 
@@ -40,6 +43,23 @@ test('curly braces stay text', () => {
     /a \{% raw %\}\{\{\{% endraw %\} b \}\} \{% raw %\}\{%\{% endraw %\} c %\}/);
 });
 
+test('code in the text stays text', () => {
+  const body = (text) => musingFile({ ...musing, text }).contents.split('---\n\n')[1].trim();
+  assert.equal(body('<script>x</script> <!-- y --> i <3 a < b'), '&lt;script>x&lt;/script> &lt;!-- y --> i <3 a < b');
+  assert.equal(body('hi\n{: onclick="x"}\n{::nomarkdown}'), 'hi\n&#123;: onclick="x"}\n&#123;::nomarkdown}');
+});
+
+test('the policy on musings allows the script in the head', () => {
+  const head = read('_includes/head.html');
+  const script = head.match(/<script>([\s\S]*?)<\/script>/)[1];
+  assert.ok(head.includes(`'sha256-${createHash('sha256').update(script).digest('base64')}'`));
+});
+
+test('the service knows every topic', () => {
+  const topics = [...read('_data/topics.yml').matchAll(/^- (\S+)/gm)].map((match) => match[1]);
+  assert.equal(read('worker/wrangler.toml').match(/MUSING_TOPICS = "(.*?)"/)[1], topics.join(','));
+});
+
 test('anything missing or odd is refused', () => {
   for (const change of [{ title: ' ' }, { text: '' }, { topic: '../x' }, { topic: undefined }, { date: '2026-13-45' }, { date: 'today' }]) {
     assert.equal(musingFile({ ...musing, ...change }), null, JSON.stringify(change));
@@ -64,6 +84,7 @@ test('a second entry with the same title gets its own name', async () => {
 test('says what is wrong when it cannot publish', async () => {
   assert.equal((await publishMusing(musing, { ...env, GITHUB_TOKEN: undefined })).status, 503);
   assert.equal((await publishMusing({}, env)).status, 400);
+  assert.equal((await publishMusing({ ...musing, topic: 'elsewhere' }, env)).status, 400);
   const sent = github(401);
   assert.match((await publishMusing(musing, env)).error, /expired/);
   assert.equal(sent.length, 1);

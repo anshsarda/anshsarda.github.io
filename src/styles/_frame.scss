@@ -334,10 +334,6 @@
     background: color-mix(in srgb, var(--ground) 62%, transparent);
   }
 
-  [hidden] {
-    display: none;
-  }
-
   header {
     display: flex;
     align-items: center;
@@ -417,15 +413,6 @@
 
   option {
     background: var(--panel);
-  }
-
-  .composer-lock {
-    display: grid;
-    gap: 0.4rem;
-
-    &[hidden] {
-      display: none;
-    }
   }
 
   [type="submit"] {

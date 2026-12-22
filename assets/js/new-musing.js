@@ -1,21 +1,18 @@
-// The hidden way to write a musing: press esc five times on the page that lists
-// them all. Anyone can find the window, but publishing takes the password of the
-// private service in worker/, the same one that unlocks the outfits tab.
-import { MAX_TEXT, MAX_TITLE, musingFile } from './musing-file.js';
+// The hidden window for writing a musing, opened by pressing esc five times. The
+// service in worker/ saves what is written as a new entry on the site.
+import { MAX_TITLE, musingFile } from './musing-file.js';
 
 const $ = (id) => document.getElementById(id);
 const composer = $('composer');
 const form = $('composer-form');
-const { title, topic, text, password } = form.elements;
+const { title, topic, text } = form.elements;
 const service = composer.dataset.service.replace(/\/$/, '');
-const TOKEN = 'outfits-token';
 const DRAFT = 'musing-draft';
 
 const PRESSES = 5;
 const PRESS_GAP = 1200; // ms allowed between presses for them to count as in a row
 
 title.maxLength = MAX_TITLE;
-text.maxLength = MAX_TEXT;
 
 const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const keep = (key, value) => {
@@ -44,7 +41,6 @@ function open() {
     if (draft.topic) topic.value = draft.topic;
     if (!topic.value) topic.selectedIndex = 0;
   } catch { /* an unreadable draft is no draft */ }
-  $('composer-lock').hidden = Boolean(read(TOKEN));
   say();
   composer.showModal();
   openedAt = performance.now();
@@ -76,33 +72,27 @@ composer.addEventListener('keydown', (event) => {
 });
 $('composer-close').addEventListener('click', () => composer.close());
 
-form.addEventListener('input', (event) => {
-  if (event.target === password) return;
+form.addEventListener('input', () => {
   const blank = !title.value && !text.value;
   keep(DRAFT, blank ? null : JSON.stringify({ title: title.value, topic: topic.value, text: text.value }));
 });
 
 /* publishing */
 
-class ServiceError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
-
-async function call(path, json) {
-  const headers = { 'Content-Type': 'application/json' };
-  if (read(TOKEN)) headers.Authorization = `Bearer ${read(TOKEN)}`;
+async function publish(musing) {
   let response;
   try {
-    response = await fetch(service + path, { method: 'POST', headers, body: JSON.stringify(json) });
+    response = await fetch(`${service}/musings`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(musing),
+    });
   } catch {
-    throw new ServiceError(0, "can't connect right now. your draft is kept here");
+    throw new Error("can't connect right now");
   }
   const answer = await response.json().catch(() => ({}));
-  if (!response.ok) throw new ServiceError(response.status, answer.error || 'something went wrong');
-  return answer;
+  if (response.ok) return answer.path;
+  // The service says "locked" or "not found" when it is older than this page.
+  if (response.status === 401 || response.status === 404) throw new Error('publishing is not set up yet');
+  throw new Error(answer.error || 'something went wrong');
 }
 
 function today() {
@@ -135,7 +125,8 @@ async function announceWhenLive(url) {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const file = musingFile({ title: title.value, topic: topic.value, text: text.value, date: today() });
+  const musing = { title: title.value, topic: topic.value, text: text.value, date: today() };
+  const file = musingFile(musing);
   if (!file) {
     say('it needs a title and some text');
     return;
@@ -144,32 +135,14 @@ form.addEventListener('submit', async (event) => {
   $('composer-publish').disabled = true;
   say('publishing…');
   try {
-    if (!$('composer-lock').hidden) {
-      keep(TOKEN, (await call('/unlock', { password: password.value })).token);
-      password.value = '';
-      $('composer-lock').hidden = true;
-    }
-    const { path } = await call('/musings', {
-      title: title.value, topic: topic.value, text: text.value, date: today(),
-    });
+    const path = await publish(musing);
     keep(DRAFT, null);
     title.value = '';
     text.value = '';
     announceWhenLive(composer.dataset.base + path);
   } catch (error) {
-    if (error.status === 401) {
-      const wrong = !$('composer-lock').hidden;
-      keep(TOKEN, null);
-      $('composer-lock').hidden = false;
-      say(wrong ? error.message : 'enter the password to publish');
-    } else if (error.status === 404 || error.status === 503) {
-      const link = githubLink(file);
-      say(`the service can't publish yet${link ? '.' : ', and this is too long to pass to github. your draft is kept here'}`, link);
-    } else {
-      say(error.message);
-    }
+    say(`${error.message}. your draft is kept here.`, githubLink(file));
   }
   form.inert = false;
   $('composer-publish').disabled = false;
-  if (!$('composer-lock').hidden) password.focus();
 });

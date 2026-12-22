@@ -24,8 +24,8 @@ date: 2026-12-22
 The entry, in Markdown.
 ```
 
-Or write it on the site: press esc five times on the musings page. See
-[`worker/`](worker/README.md#publishing-musings) for the setup that publishes it.
+Musings can also be written on the site itself. See
+[`worker/`](worker/README.md#publishing-musings) for the setup.
 
 ## Running it
 

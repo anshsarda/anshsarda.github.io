@@ -2,14 +2,17 @@
 // service in worker/ both use it, so an entry comes out the same either way.
 
 export const MAX_TITLE = 120;
-export const MAX_TEXT = 50_000;
 
 // "Fog, again" becomes fog-again. A title with no plain letters gets its date.
 export function slug(title, date) {
-  const plain = title.normalize('NFKD').replace(/[\u0300-\u036f'‘’]/g, '').toLowerCase()
+  const name = title.normalize('NFKD').replace(/[\u0300-\u036f'‘’]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').slice(0, 60).replace(/^-+|-+$/g, '');
-  return plain || `musing-${date}`;
+  return name || `musing-${date}`;
 }
+
+// Anyone can post, so code stays text: a < that would start HTML and a { that
+// would start one of kramdown's {: attributes } are written as entities.
+const plain = (text) => text.replace(/<(?![\s\d=]|$)/g, '&lt;').replace(/\{(?=:)/g, '&#123;');
 
 // Jekyll would run {{ this }} and {% this %} as code, and a stray one stops the
 // whole site from building.
@@ -21,7 +24,7 @@ export function musingFile(raw) {
   const { topic, date } = raw;
   const title = String(raw.title ?? '').replace(/\s+/g, ' ').trim();
   const text = String(raw.text ?? '').replace(/\r\n?/g, '\n').trim();
-  if (!title || title.length > MAX_TITLE || !text || text.length > MAX_TEXT) return null;
+  if (!title || title.length > MAX_TITLE || !text) return null;
   if (typeof topic !== 'string' || !/^[a-z][a-z-]*$/.test(topic)) return null;
   if (!/^\d{4}-\d\d-\d\d$/.test(date) || Number.isNaN(Date.parse(date))) return null;
   return {
@@ -29,6 +32,6 @@ export function musingFile(raw) {
     topic,
     slug: slug(title, date),
     // A JSON string is also a valid YAML one, whatever the title holds.
-    contents: `---\ntitle: ${JSON.stringify(title)}\ndate: ${date}\n---\n\n${inert(text)}\n`,
+    contents: `---\ntitle: ${JSON.stringify(title)}\ndate: ${date}\n---\n\n${inert(plain(text))}\n`,
   };
 }

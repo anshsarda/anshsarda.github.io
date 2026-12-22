@@ -2,9 +2,9 @@
 
 The private half of the [outfits tab](../outfits.html): a Cloudflare Worker that
 checks the password, stores the wardrobe, removes photo backgrounds and asks
-Claude to tag each piece. It also publishes entries written in the hidden window
-on the [musings page](../musings.md). The page itself is public; everything here needs the
-password.
+Claude to tag each piece. The page itself is public; all of that needs the password.
+
+It also publishes musings written on the site, which needs no password.
 
 ## Set up
 
@@ -23,21 +23,24 @@ npm run api-key     # asks for the Claude API key
 Cloudflare account, remove `database_id` from `wrangler.toml` before deploying so
 a new database is created, then put its id back in (`npx wrangler d1 list`).
 
+Changing the password locks every device again. Never commit a secret:
+this repository is public.
+
 ## Publishing musings
 
-The hidden window on the musings page saves each entry as a new file in this
-repository, which needs a GitHub token:
+Each musing written on the site is saved as a new file in this repository, which
+needs a GitHub token:
 
 1. Make a [fine-grained token](https://github.com/settings/personal-access-tokens/new?name=musings&expires_in=366&contents=write)
    and choose "Only select repositories", then this one. The link fills in the rest.
 2. Run `npm run deploy`, then `npm run github-token`, and paste it there.
 
-Until then, the window offers to finish the entry on GitHub instead. When the
-token expires, make a new one and run `npm run github-token` again. Whoever knows
-the password can publish, so pick a strong one.
+Until then, the site offers to finish the entry on GitHub instead. When the
+token expires, make a new one and run `npm run github-token` again. A new topic
+also goes in `MUSING_TOPICS` in `wrangler.toml`.
 
-Changing the password locks every device again. Never commit a secret:
-this repository is public.
+Anyone can post, so a post only ever adds a file to a topic's folder, and HTML in
+it shows as text. To take one down, delete its file.
 
 ## Run locally
 

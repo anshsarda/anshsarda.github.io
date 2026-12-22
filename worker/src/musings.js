@@ -18,10 +18,11 @@ function whyGitHubRefused(status) {
 
 // Saves an entry as a new file in the site's repository, which GitHub Pages then
 // rebuilds. It only ever adds: GitHub refuses to replace a file unless it is told
-// which version is being replaced. Returns { path } or { status, error }.
+// which version is being replaced. The message leaves out the title, because GitHub
+// acts on phrases such as "closes #1" in one. Returns { path } or { status, error }.
 export async function publishMusing(raw, env) {
   const file = musingFile(raw);
-  if (!file) return { status: 400, error: 'it needs a category, a title and some text' };
+  if (!file || !env.MUSING_TOPICS.split(',').includes(file.topic)) return { status: 400, error: 'it needs a category, a title and some text' };
   if (!env.GITHUB_TOKEN) return { status: 503, error: 'publishing is not set up yet' };
 
   let status;
@@ -35,7 +36,7 @@ export async function publishMusing(raw, env) {
         'User-Agent': 'outfits-service',
         'X-GitHub-Api-Version': '2022-11-28',
       },
-      body: JSON.stringify({ message: `Add musing: ${file.title}`, content: toBase64(file.contents), branch: 'main' }),
+      body: JSON.stringify({ message: `Add musing ${path}`, content: toBase64(file.contents), branch: 'main' }),
     });
     if (response.ok) return { path: `${path}/` };
     status = response.status;
