@@ -13,7 +13,7 @@ $faint: var(--faint);
   input,
   select {
     color: var(--ink);
-    font-size: 0.9rem;
+    font-size: 13.75px;
   }
 
   input[type="text"],
@@ -46,7 +46,12 @@ $faint: var(--faint);
 
   label {
     flex-basis: 100%;
-    font-size: 0.85rem;
+    font-size: 13.75px;
+  }
+
+  input[type="password"] {
+    flex: 0 1 15rem;
+    min-width: 0;
   }
 }
 
@@ -56,12 +61,15 @@ $faint: var(--faint);
 .outfits .rack-name {
   margin: 0;
   color: $faint;
-  font-family: var(--pixel);
   font-size: 13.75px;
 }
 
 .outfits .status:not(:empty) {
   margin-top: 1rem;
+}
+
+.outfits .weather {
+  max-width: none;
 }
 
 .weather a {
@@ -78,7 +86,7 @@ $faint: var(--faint);
 
   label {
     color: $faint;
-    font-size: 0.85rem;
+    font-size: 13.75px;
   }
 
   select {
@@ -149,7 +157,7 @@ $faint: var(--faint);
     padding: 0;
     cursor: default;
     color: $faint;
-    font-size: 0.85rem;
+    font-size: 13.75px;
   }
 }
 
@@ -338,7 +346,7 @@ $faint: var(--faint);
     flex-wrap: wrap;
     align-items: center;
     gap: 0.3rem 0.6rem;
-    font-size: 0.85rem;
+    font-size: 13.75px;
   }
 
   .field > span:first-child {
@@ -379,7 +387,7 @@ $faint: var(--faint);
 @media (max-width: 760px) {
   .outfits input,
   .outfits select {
-    font-size: 1rem; // below this, iPhones zoom in on focus
+    font-size: 16.5px; // below this, iPhones zoom in on focus
   }
 }
 

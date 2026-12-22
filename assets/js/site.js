@@ -1,6 +1,6 @@
 // What every page shares: the moon that switches night and day, the search box,
 // and stars left by clicking the empty sky.
-import { drawMoon, drawSun, phase, phaseName } from './moon.js';
+import { drawMoon, drawSun, phase } from './moon.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -17,8 +17,7 @@ function paintMoon() {
   const canvas = moon.querySelector('canvas');
   const day = window.sky.now === 'day';
   const radius = 14;
-  const part = phase();
-  const rows = day ? drawSun(radius, beat) : drawMoon(radius, part);
+  const rows = day ? drawSun(radius, beat) : drawMoon(radius, phase());
   canvas.width = rows.length;
   canvas.height = rows.length;
   const context = canvas.getContext('2d');
@@ -27,8 +26,8 @@ function paintMoon() {
     context.fillStyle = (day ? SUN : MOON)[step];
     context.fillRect(x, y, 1, 1);
   }));
-  moon.querySelector('.moon-name').textContent = day ? 'day' : phaseName(part);
-  moon.setAttribute('aria-label', day ? 'switch to night' : `switch to day (tonight: ${phaseName(part)})`);
+  moon.querySelector('.moon-name').textContent = day ? 'sun' : 'moon';
+  moon.setAttribute('aria-label', day ? 'sun, switch to night' : 'moon, switch to day');
 }
 
 function setSky(next) {

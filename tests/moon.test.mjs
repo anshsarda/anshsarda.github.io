@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { drawMoon, phase, phaseName } from '../assets/js/moon.js';
+import { drawMoon, phase } from '../assets/js/moon.js';
 
 // Times from published almanacs. The average month drifts from the real one by
-// up to about 14 hours, which is well inside a named phase.
+// up to about 14 hours, too little to see at this size.
 const near = (part, wanted) => {
   const off = Math.abs(part - wanted);
   assert.ok(Math.min(off, 1 - off) < 0.025, `${part} is not close to ${wanted}`);
@@ -14,13 +14,6 @@ test('new and full moons fall where they should', () => {
   near(phase(new Date('2026-08-12T17:37Z')), 0); // and the next one
   near(phase(new Date('2025-03-14T06:55Z')), 0.5); // a total lunar eclipse
   near(phase(new Date('2026-03-03T11:38Z')), 0.5); // and another
-});
-
-test('phases are named around their middle', () => {
-  assert.equal(phaseName(0.99), 'new moon');
-  assert.equal(phaseName(0.25), 'first quarter');
-  assert.equal(phaseName(0.5), 'full moon');
-  assert.equal(phaseName(0.8), 'last quarter');
 });
 
 test('a waxing moon is lit from the right and a waning one from the left', () => {

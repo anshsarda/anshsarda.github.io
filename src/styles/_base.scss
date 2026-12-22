@@ -9,8 +9,10 @@ html {
   // What shows if the sky can't be drawn.
   background: linear-gradient(180deg, var(--top), var(--ground)) fixed var(--ground);
   color: var(--ink);
-  font-family: var(--text);
-  font-size: 106.25%;
+  font-family: var(--pixel);
+  font-size: 103.125%; // 16.5px
+  // The font has one weight and no slant, and faked ones smear its pixels.
+  font-synthesis: none;
   scrollbar-color: var(--line) transparent;
   -webkit-text-size-adjust: 100%;
   // Keyboard focus never lands behind the bar at the foot of the page.
@@ -24,6 +26,16 @@ body {
   overflow-wrap: break-word;
 }
 
+strong,
+b {
+  background: var(--wash);
+  box-shadow: 0 0 0 0.2em var(--wash);
+}
+
+code,
+kbd,
+pre,
+samp,
 button,
 input,
 select,
@@ -131,7 +143,6 @@ ol {
 
 .label {
   color: var(--faint);
-  font-family: var(--pixel);
   font-size: 13.75px;
   font-weight: 400;
 }

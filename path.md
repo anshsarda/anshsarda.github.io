@@ -4,6 +4,7 @@ nav: path
 title: Path
 permalink: /path/
 ---
+{% if site.data.path %}
 <ol class="path">
   {% for step in site.data.path %}
   <li>
@@ -14,3 +15,6 @@ permalink: /path/
   </li>
   {% endfor %}
 </ol>
+{% else %}
+<p class="nothing">nothing here yet</p>
+{% endif %}

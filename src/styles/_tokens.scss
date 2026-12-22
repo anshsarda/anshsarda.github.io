@@ -32,7 +32,6 @@
   --ground: #000;
   --panel: #150525;
 
-  --text: Helvetica, Arial, sans-serif;
   // Drawn on an 11 pixel grid, so it is sharpest at multiples of 5.5px.
   --pixel: "Departure Mono", ui-monospace, Menlo, monospace;
 
@@ -82,7 +81,6 @@
   border-radius: 0;
   background: transparent;
   color: var(--ink);
-  font-family: var(--pixel);
   font-size: 13.75px;
   line-height: 1.4;
   text-transform: lowercase;

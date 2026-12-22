@@ -21,6 +21,7 @@
   const colors = Object.fromEntries(Object.entries(PALETTES).map(([name, list]) => [name, list.map((hex) => pack(rgb(hex)))]));
   const bright = pack(rgb(STARS.bright));
   const dim = pack(rgb(STARS.dim));
+  const birdColor = pack(rgb('#8a6dab'));
 
   // The 8 by 8 Bayer matrix: an even spread of thresholds between 0 and 1.
   const bayer = new Float32Array(64);
@@ -63,6 +64,8 @@
   let change = null; // { from, x, y, start } while one sky wipes over the other
   let meteor = null;
   let nextMeteor = performance.now() + 6000;
+  let flock = null;
+  let nextFlock = performance.now() + 3500;
   const pointer = { x: 0, y: 0, toX: 0, toY: 0, glow: 0, toGlow: 0 };
 
   function resize() {
@@ -151,13 +154,14 @@
       }
     }
 
+    // During a change, part of the sky is still the old one.
+    const isNight = (x, y) => {
+      if (!change) return sky === 'night';
+      const passed = Math.hypot(x - change.x, y - change.y) < reach;
+      return passed === (sky === 'night');
+    };
+    if (flock) paintFlock(now, (x, y) => !isNight(x, y));
     if (sky === 'night' || change) {
-      // During a change the stars belong to whichever part is still night.
-      const isNight = (x, y) => {
-        if (!change) return true;
-        const passed = Math.hypot(x - change.x, y - change.y) < reach;
-        return passed === (sky === 'night');
-      };
       findWords();
       for (const star of stars) {
         const x = Math.floor(star.x * width);
@@ -196,13 +200,71 @@
     dot(x, y + far, color);
   }
 
+  // Wing beats, drawn around the middle of the bird. Distant birds are smaller.
+  const WINGS = {
+    near: [
+      [[-3, -2], [-2, -1], [-1, 0], [0, 1], [1, 0], [2, -1], [3, -2]],
+      [[-3, 0], [-2, -1], [-1, -1], [0, 0], [1, -1], [2, -1], [3, 0]],
+      [[-3, 1], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [3, 1]],
+      [[-3, 0], [-2, -1], [-1, -1], [0, 0], [1, -1], [2, -1], [3, 0]],
+    ],
+    far: [
+      [[-2, -1], [-1, 0], [0, 1], [1, 0], [2, -1]],
+      [[-2, 0], [-1, -1], [0, 0], [1, -1], [2, 0]],
+      [[-2, 1], [-1, 0], [0, 0], [1, 0], [2, 1]],
+      [[-2, 0], [-1, -1], [0, 0], [1, -1], [2, 0]],
+    ],
+  };
+
+  // A loose V behind a leader, crossing the upper sky one way or the other.
+  function gatherFlock(now) {
+    const near = Math.random() < 0.5;
+    const gap = near ? 9 : 6;
+    const count = (near ? 5 : 7) + Math.floor(Math.random() * 5);
+    const birds = Array.from({ length: count }, (_, i) => {
+      const rank = Math.ceil(i / 2);
+      return {
+        back: rank * gap + Math.random() * 3,
+        aside: (i % 2 ? 1 : -1) * rank * gap * 0.55 + Math.random() * 3,
+        beat: 5 + Math.random() * 1.5,
+        shift: Math.random() * 4,
+      };
+    });
+    return {
+      birds,
+      wings: near ? WINGS.near : WINGS.far,
+      speed: near ? 34 : 22, // cells a second
+      way: Math.random() < 0.5 ? 1 : -1,
+      y: height * (0.14 + Math.random() * 0.36),
+      length: Math.max(...birds.map((bird) => bird.back)) + 8,
+      start: now,
+    };
+  }
+
+  function paintFlock(now, isDay) {
+    const gone = (now - flock.start) / 1000;
+    const lead = gone * flock.speed - 4;
+    if (lead - flock.length > width) {
+      flock = null;
+      return;
+    }
+    for (const bird of flock.birds) {
+      const along = lead - bird.back;
+      const x = Math.round(flock.way > 0 ? along : width - along);
+      const y = Math.round(flock.y + bird.aside - gone * 0.6 + Math.sin(gone * 1.1 + bird.shift) * 1.5);
+      if (!isDay(x, y)) continue;
+      const wings = flock.wings[Math.floor(gone * bird.beat + bird.shift) % 4];
+      for (const [dx, dy] of wings) dot(x + dx, y + dy, birdColor);
+    }
+  }
+
   let last = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     if (document.hidden) return;
     const moving = Math.abs(pointer.toX - pointer.x) + Math.abs(pointer.toY - pointer.y) > 1
       || Math.abs(pointer.toGlow - pointer.glow) > 0.01;
-    const busy = change || (!still.matches && (moving || meteor));
+    const busy = change || (!still.matches && (moving || meteor || flock));
     if (still.matches && !busy) return;
     if (now - last < (busy ? 30 : 110)) return;
     const pace = 1 - Math.exp(-Math.min(200, now - last) / 110);
@@ -214,11 +276,18 @@
       if (sky === 'night') meteor = { x: width * (0.3 + Math.random() * 0.7), y: height * Math.random() * 0.4, start: now };
       nextMeteor = now + 14_000 + Math.random() * 20_000;
     }
-    if (change && now - change.start > 1000) change = null;
+    if (now > nextFlock && !flock) {
+      if (sky === 'day' && !still.matches) flock = gatherFlock(now);
+      nextFlock = now + 18_000 + Math.random() * 27_000;
+    }
+    if (change && now - change.start > 1000) {
+      change = null;
+      if (sky === 'night') flock = null;
+    }
     paint(now);
   }
 
-  addEventListener('resize', resize);
+  addEventListener('resize', () => { flock = null; resize(); });
   addEventListener('storage', (event) => { if (event.key === 'stars' || event.key === null) { placed = []; recall(); paint(performance.now()); } });
   if (matchMedia('(hover: hover)').matches) {
     addEventListener('pointermove', (event) => {
@@ -240,6 +309,7 @@
       if (next === sky) return;
       change = still.matches ? null : { from: sky, x: x / cell, y: y / cell, start: performance.now() };
       sky = next;
+      if (next === 'day') nextFlock = Math.min(nextFlock, performance.now() + 4000);
       paint(performance.now());
     },
     // Leaves a star where someone clicked. Kept in their browser, oldest dropped first.

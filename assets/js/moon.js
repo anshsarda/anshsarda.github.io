@@ -4,18 +4,11 @@
 const NEW_MOON = Date.UTC(2000, 0, 6, 18, 14); // a known new moon
 const MONTH = 29.530588853 * 24 * 60 * 60 * 1000;
 
-const NAMES = [
-  'new moon', 'waxing crescent', 'first quarter', 'waxing gibbous',
-  'full moon', 'waning gibbous', 'last quarter', 'waning crescent',
-];
-
 /** How far through its month the moon is: 0 is new, 0.5 is full. */
 export function phase(date = new Date()) {
   const months = (date - NEW_MOON) / MONTH;
   return months - Math.floor(months);
 }
-
-export const phaseName = (part) => NAMES[Math.round(part * 8) % 8];
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const grain = (x, y) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
