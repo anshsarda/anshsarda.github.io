@@ -50,7 +50,8 @@ $faint: var(--faint);
   }
 
   input[type="password"] {
-    flex: 0 1 15rem;
+    flex: 1 1 9rem;
+    max-width: 15rem;
     min-width: 0;
   }
 }
