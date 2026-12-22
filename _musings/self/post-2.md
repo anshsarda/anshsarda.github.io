@@ -1,6 +1,5 @@
 ---
 title: Placeholder Entry Two
-topic: self
 date: 2026-03-03
 ---
 

@@ -1,6 +1,5 @@
 ---
 title: Placeholder Entry One
-topic: world
 date: 2026-08-05
 ---
 

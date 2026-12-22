@@ -5,7 +5,8 @@
 const chart = document.getElementById('chart');
 const DAY = 24 * 60 * 60 * 1000;
 
-const entries = [...document.querySelectorAll('.entry')].map((row) => ({
+const known = [...document.querySelectorAll('.topics a')].map((link) => link.textContent.trim());
+const entries = [...document.querySelectorAll('.entry')].filter((row) => known.includes(row.dataset.topic)).map((row) => ({
   row,
   link: row.querySelector('a'),
   topic: row.dataset.topic,
@@ -13,8 +14,7 @@ const entries = [...document.querySelectorAll('.entry')].map((row) => ({
   date: row.querySelector('.entry-date').textContent,
   at: Date.parse(row.dataset.date),
 }));
-const topics = [...document.querySelectorAll('.topics a')].map((link) => link.textContent.trim())
-  .filter((topic) => entries.some((entry) => entry.topic === topic));
+const topics = known.filter((topic) => entries.some((entry) => entry.topic === topic));
 
 // The same small wobble for an entry every time, from -1 to 1.
 function wobble(text) {

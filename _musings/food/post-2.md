@@ -1,6 +1,5 @@
 ---
 title: Placeholder Entry Two
-topic: food
 date: 2025-12-01
 ---
 

@@ -111,6 +111,11 @@
   }
 }
 
+.entry-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .entry.on a,
 .entry a:hover,
 .entry a:focus-visible {

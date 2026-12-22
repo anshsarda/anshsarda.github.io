@@ -16,7 +16,9 @@ scripts: [name]
 </ul>
 
 {% assign posts = site.musings | sort: "date" | reverse | slice: 0, 3 %}
+{% if posts.size > 0 %}
 <section class="recents">
   <h2 class="label">recents</h2>
   {% include entries.html posts=posts topics=true %}
 </section>
+{% endif %}

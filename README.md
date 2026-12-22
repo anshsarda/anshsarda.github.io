@@ -9,7 +9,7 @@ My website. It is a Jekyll site that GitHub Pages builds from `main`.
 | an entry in musings | add a file to `_musings/<topic>/` |
 | the path page | `_data/path.yml` |
 | papers, other | `_data/papers.yml`, `_data/other.yml` |
-| the topics, the pages at the bottom | `_data/topics.yml` (plus a file in `musings/`), `_data/nav.yml` |
+| the topics, the pages at the bottom | `_data/topics.yml` (plus a file in `musings/` and a line in `_config.yml`), `_data/nav.yml` |
 | the home page | `index.md` |
 
 An entry starts like this. Its place in the lists, the star chart, search and the
@@ -18,7 +18,6 @@ feed all follow from it.
 ```
 ---
 title: What it is called
-topic: food
 date: 2026-12-22
 ---
 

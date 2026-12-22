@@ -1,6 +1,5 @@
 ---
 title: Placeholder Entry One
-topic: reading
 date: 2026-08-10
 ---
 

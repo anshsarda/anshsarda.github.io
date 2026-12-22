@@ -277,6 +277,11 @@
     font-size: 13.75px;
     cursor: pointer;
 
+    span:first-child {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
     &[aria-selected="true"] {
       background: var(--ink);
       color: var(--panel);
@@ -304,14 +309,33 @@
 }
 
 @media print {
-  .sky,
-  .tools,
-  .site-footer {
-    display: none;
+  :root,
+  :root[data-sky="day"] {
+    --ink: #000;
+    --faint: #444;
+    --line: #999;
+    --ground: #fff;
+    transition: none;
   }
 
   html {
     background: none;
-    color: #000;
   }
+
+  .sky,
+  .tools,
+  .name canvas,
+  .chart,
+  .site-footer {
+    display: none;
+  }
+
+  .name.drawn span {
+    opacity: 1;
+  }
+}
+
+// Both need JavaScript, so without it they stay out of the way.
+html:not(.js) .tools {
+  visibility: hidden;
 }

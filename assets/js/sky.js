@@ -54,7 +54,10 @@
   let pixels;
   let stars = [];
   let placed = [];
-  try { placed = JSON.parse(localStorage.getItem('stars')) || []; } catch { /* none yet */ }
+  function recall() {
+    try { placed = JSON.parse(localStorage.getItem('stars')) || []; } catch { /* none kept */ }
+  }
+  recall();
 
   let sky = root.dataset.sky === 'day' ? 'day' : 'night';
   let change = null; // { from, x, y, start } while one sky wipes over the other
@@ -216,6 +219,7 @@
   }
 
   addEventListener('resize', resize);
+  addEventListener('storage', (event) => { if (event.key === 'stars' || event.key === null) { placed = []; recall(); paint(performance.now()); } });
   if (matchMedia('(hover: hover)').matches) {
     addEventListener('pointermove', (event) => {
       if (!pointer.toGlow && pointer.glow < 0.05) {
@@ -240,6 +244,7 @@
     },
     // Leaves a star where someone clicked. Kept in their browser, oldest dropped first.
     place(x, y) {
+      recall(); // another tab may have added some
       placed = [...placed, [x / innerWidth, y / innerHeight].map((n) => Number(n.toFixed(4)))].slice(-80);
       try { localStorage.setItem('stars', JSON.stringify(placed)); } catch { /* only for this page, then */ }
       paint(performance.now());

@@ -88,13 +88,19 @@
   text-transform: lowercase;
   transition: background-color 0.15s steps(3), color 0.15s steps(3);
 
-  &:hover:not(:disabled) {
-    border-color: var(--ink);
-    background: var(--ink);
-    color: var(--ground);
+  // Only with a real pointer: after a tap, touch screens leave the hover on.
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: var(--ground);
+    }
   }
 
   &:active:not(:disabled) {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--ground);
     transform: translateY(1px);
   }
 
@@ -111,7 +117,8 @@
   padding-left: 0;
   padding-right: 0;
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled),
+  &:active:not(:disabled) {
     border-color: transparent;
     background: none;
     color: var(--ink);

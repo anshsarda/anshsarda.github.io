@@ -20,10 +20,20 @@ collections:
     output: true
     permalink: /musings/:path/
 
-# So an entry only needs a title, a topic and a date.
+# So an entry only needs a title and a date: its folder gives the topic.
 defaults:
   - scope: { path: "", type: musings }
     values: { layout: post, nav: musings }
+  - scope: { path: _musings/world, type: musings }
+    values: { topic: world }
+  - scope: { path: _musings/food, type: musings }
+    values: { topic: food }
+  - scope: { path: _musings/reading, type: musings }
+    values: { topic: reading }
+  - scope: { path: _musings/people, type: musings }
+    values: { topic: people }
+  - scope: { path: _musings/self, type: musings }
+    values: { topic: self }
   - scope: { path: assets/files }
     values: { sitemap: false }
 

@@ -48,6 +48,15 @@ function matchSky() {
   paintMoon();
 }
 
+// Follow a change made in another tab, or while this page sat in the back button's cache.
+function catchUp() {
+  let kept = 'night';
+  try { kept = localStorage.getItem('sky') || 'night'; } catch { return; }
+  if (kept !== window.sky.now) setSky(kept);
+}
+addEventListener('storage', (event) => { if (event.key === 'sky') catchUp(); });
+addEventListener('pageshow', (event) => { if (event.persisted) catchUp(); });
+
 const otherSky = () => setSky(window.sky.now === 'day' ? 'night' : 'day');
 moon.addEventListener('click', otherSky);
 matchSky();
@@ -114,11 +123,16 @@ function places() {
   ];
 }
 
+// Lets a typed ' find a printed ’.
+const straight = (text) => text.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+// Turns &amp; back into &.
+const decode = (text) => new DOMParser().parseFromString(text, 'text/html').body.textContent;
+
 // Every typed word has to appear. Titles count for more than text, and the start
 // of a word for more than its middle.
 function score(item, words) {
-  const title = item.title.toLowerCase();
-  const rest = `${item.kind} ${item.text || ''}`.toLowerCase();
+  const title = straight(item.title);
+  const rest = straight(`${item.kind} ${item.text || ''}`);
   let total = 0;
   for (const word of words) {
     if (title.startsWith(word)) total += 6;
@@ -131,7 +145,7 @@ function score(item, words) {
 }
 
 function search() {
-  const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = straight(input.value).split(/\s+/).filter(Boolean);
   const all = [...places(), ...(entries || []).map((entry) => ({ ...entry, run: go(entry.url) }))];
   found = words.length
     ? all.map((item) => ({ item, points: score(item, words) })).filter(({ points }) => points)
@@ -143,7 +157,7 @@ function search() {
     option.id = `found-${i}`;
     option.setAttribute('role', 'option');
     const kind = Object.assign(document.createElement('span'), { className: 'kind', textContent: item.kind });
-    option.append(item.title, ' ', kind);
+    option.append(Object.assign(document.createElement('span'), { textContent: item.title }), ' ', kind);
     option.addEventListener('pointermove', () => { if (chosen !== i) choose(i); });
     option.addEventListener('click', () => pick(i));
     return option;
@@ -178,8 +192,12 @@ async function openFinder() {
   try {
     const response = await fetch(finder.dataset.index);
     if (!response.ok) throw new Error(`search answered ${response.status}`);
-    entries = await response.json();
+    entries = (await response.json()).map((entry) => ({ ...entry, text: decode(entry.text) }));
+    // Someone may already be moving through the list, so keep their place.
+    const at = found[chosen];
     search();
+    const again = found.findIndex((item) => item.title === at?.title && item.kind === at?.kind);
+    if (again > 0) choose(again);
   } catch (error) {
     console.warn('entries are missing from the search:', error);
   }

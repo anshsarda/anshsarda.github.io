@@ -1,6 +1,5 @@
 ---
 title: Placeholder Entry Two
-topic: people
 date: 2025-11-11
 ---
 

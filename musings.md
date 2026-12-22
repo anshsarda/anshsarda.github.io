@@ -8,4 +8,4 @@ scripts: [chart]
 {% include topics.html %}
 {% assign posts = site.musings | sort: "date" | reverse %}
 <div class="chart" id="chart" hidden></div>
-{% include entries.html posts=posts years=true topics=true %}
+{% if posts.size > 0 %}{% include entries.html posts=posts years=true topics=true %}{% else %}<p class="nothing">nothing here yet</p>{% endif %}

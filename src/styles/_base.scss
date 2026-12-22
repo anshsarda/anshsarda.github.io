@@ -112,7 +112,8 @@ ol {
 }
 
 // Links inside text, and the few that stand alone: a dotted line that fills in.
-.site-main p a:not(.star),
+.site-main p a,
+.prose a,
 .elsewhere a,
 .elsewhere button,
 .finds h2 a {

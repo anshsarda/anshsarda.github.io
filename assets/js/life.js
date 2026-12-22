@@ -34,6 +34,7 @@ function resize() {
   const width = canvas.parentElement.clientWidth;
   const next = width > 600 ? 8 : 6;
   if (columns === Math.floor(width / next) && size === next) return;
+  const before = { board, columns, rows };
   size = next;
   columns = Math.floor(width / size);
   rows = Math.round(Math.min(width * 0.62, 460) / size);
@@ -45,7 +46,19 @@ function resize() {
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
   board = new Uint8Array(columns * rows);
   warmth = new Float32Array(columns * rows);
-  start();
+  if (!touched) {
+    start();
+    return;
+  }
+  // Keep what the visitor made, in the middle of the new board.
+  const left = Math.floor((columns - before.columns) / 2);
+  const top = Math.floor((rows - before.rows) / 2);
+  before.board.forEach((alive, i) => {
+    const x = (i % before.columns) + left;
+    const y = Math.floor(i / before.columns) + top;
+    if (alive && x >= 0 && y >= 0 && x < columns && y < rows) board[y * columns + x] = 1;
+  });
+  draw();
 }
 
 function step() {

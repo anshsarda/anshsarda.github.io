@@ -1,6 +1,5 @@
 ---
 title: Placeholder Entry One
-topic: food
 date: 2026-07-25
 ---
 
