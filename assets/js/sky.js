@@ -21,6 +21,7 @@
   const colors = Object.fromEntries(Object.entries(PALETTES).map(([name, list]) => [name, list.map((hex) => pack(rgb(hex)))]));
   const bright = pack(rgb(STARS.bright));
   const dim = pack(rgb(STARS.dim));
+  const cloudColors = ['#d6c5e6', '#eadff0', '#fffdf8'].map((hex) => pack(rgb(hex))); // underside to top
   const birdColor = pack(rgb('#8a6dab'));
 
   // The 8 by 8 Bayer matrix: an even spread of thresholds between 0 and 1.
@@ -54,6 +55,7 @@
   let image;
   let pixels;
   let stars = [];
+  let clouds = [];
   let placed = [];
   function recall() {
     try { placed = JSON.parse(localStorage.getItem('stars')) || []; } catch { /* none kept */ }
@@ -81,6 +83,7 @@
     image = context.createImageData(width, height);
     pixels = new Uint32Array(image.data.buffer);
 
+    clouds = makeClouds();
     const next = random(7);
     stars = Array.from({ length: Math.round((w * h) / 7_500) }, () => {
       const x = next();
@@ -136,22 +139,22 @@
     const px = pointer.x / cell;
     const py = pointer.y / cell;
 
-    // Slow clouds: a few waves of different sizes, worked out per block of 4.
+    // Slow haze: a few waves of different sizes, worked out per block of 4.
     const size = cell / 400;
     for (let y = 0; y < height; y++) {
       const base = (1 - y / height) * TOP;
-      const cloudy = Math.min(1, (1 - y / height) * 1.6);
+      const hazy = Math.min(1, (1 - y / height) * 1.6);
       const row = (y & 7) * 8;
       const dy = y - py;
       const v = y * size;
-      let cloud = 0;
+      let haze = 0;
       for (let x = 0; x < width; x++) {
         if ((x & 3) === 0) {
           const u = x * size;
-          cloud = (Math.sin(u * 1.7 + v * 2.3 + drift) + Math.sin(u * 3.1 - v * 4.7 - drift * 1.4 + 2) * 0.6
-            + Math.sin(u * 6.3 + v * 5.1 + drift * 0.8 + 4) * 0.35) * 0.5 * cloudy;
+          haze = (Math.sin(u * 1.7 + v * 2.3 + drift) + Math.sin(u * 3.1 - v * 4.7 - drift * 1.4 + 2) * 0.6
+            + Math.sin(u * 6.3 + v * 5.1 + drift * 0.8 + 4) * 0.35) * 0.5 * hazy;
         }
-        let level = base + cloud;
+        let level = base + haze;
         if (pointer.glow > 0.01) {
           const near = 1 - Math.hypot(x - px, dy) / glowSize;
           if (near > 0) level += near * near * 2.2 * pointer.glow;
@@ -170,7 +173,9 @@
       const passed = Math.hypot(x - change.x, y - change.y) < reach;
       return passed === (sky === 'night');
     };
-    if (flock) paintFlock(now, (x, y) => !isNight(x, y));
+    const isDay = (x, y) => !isNight(x, y);
+    if (sky === 'day' || change) paintClouds(seconds, isDay);
+    if (flock) paintFlock(now, isDay);
     if (sky === 'night' || change) {
       findWords();
       for (const star of stars) {
@@ -213,6 +218,68 @@
     dot(x + far, y, color);
     dot(x, y - far, color);
     dot(x, y + far, color);
+  }
+
+  // One cloud: round puffs on a flat base, taller in the middle, lit from the
+  // sun's side. Comes back as [x, y, step] cells around the middle of its base.
+  function puff(next, size) {
+    const count = 5 + Math.floor(next() * 3);
+    const balls = Array.from({ length: count }, (_, i) => {
+      const along = (i + 0.5) / count;
+      const radius = size * (0.12 + 0.16 * Math.sin(along * Math.PI) * (0.6 + next() * 0.7));
+      return { x: (along - 0.5) * size * 0.86, y: -radius * (0.35 + next() * 0.45), radius };
+    });
+    const found = [];
+    const wide = Math.ceil(size * 0.7);
+    for (let y = -Math.ceil(size * 0.6); y <= 0; y++) {
+      for (let x = -wide; x <= wide; x++) {
+        let front = 0;
+        let light = 0;
+        for (const ball of balls) {
+          const dx = (x - ball.x) / ball.radius;
+          const dy = (y - ball.y) / ball.radius;
+          const depth = (1 - dx * dx - dy * dy) * ball.radius;
+          if (depth <= front) continue;
+          front = depth;
+          light = dx * 0.35 - dy * 0.75;
+        }
+        if (!front) continue;
+        const grain = bayer[(y & 7) * 8 + (x & 7)];
+        found.push([x, y, Math.max(0, Math.min(2, Math.floor(1.45 + light * 1.7 + grain - 0.1)))]);
+      }
+    }
+    return found;
+  }
+
+  // Far clouds are small, high and slow. Near ones are bigger and drift faster.
+  function makeClouds() {
+    const next = random(21);
+    const scale = Math.min(1, Math.max(0.55, width / 340));
+    return [
+      { size: 26, speed: 0.9, room: 95, from: 0.05, to: 0.3 },
+      { size: 48, speed: 1.6, room: 150, from: 0.14, to: 0.42 },
+      { size: 78, speed: 2.6, room: 270, from: 0.26, to: 0.6 },
+    ].flatMap(({ size, speed, room, from, to }) => {
+      const count = Math.max(1, Math.round(width / (room * scale)));
+      const span = width + size * 2; // they leave fully before coming back round
+      return Array.from({ length: count }, (_, i) => ({
+        cells: puff(next, size * scale * (0.8 + next() * 0.4)),
+        start: ((i + next() * 0.6) / count) * span,
+        y: Math.round(height * (from + next() * (to - from))),
+        size,
+        span,
+        speed,
+      }));
+    });
+  }
+
+  function paintClouds(seconds, isDay) {
+    for (const cloud of clouds) {
+      const x = Math.floor((cloud.start + seconds * cloud.speed) % cloud.span) - cloud.size;
+      for (const [dx, dy, step] of cloud.cells) {
+        if (isDay(x + dx, cloud.y + dy)) dot(x + dx, cloud.y + dy, cloudColors[step]);
+      }
+    }
   }
 
   // Wing beats, drawn around the middle of the bird. Distant birds are smaller.
