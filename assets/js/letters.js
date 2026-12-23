@@ -10,8 +10,7 @@ const LETTERS = {
   d: ['....#', '....#', '.##.#', '#..##', '#...#', '#...#', '#..##', '.##.#'],
 };
 
-export const PITCH = 7; // from one letter to the next
-export const ROWS = 8;
+const PITCH = 7; // from one letter to the next
 
 // The filled cells of a word, as [x, y] pairs.
 export function cells(word) {

@@ -407,6 +407,35 @@
 
 /* the game of life */
 
+.life-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.5rem;
+
+  label {
+    flex-basis: 100%;
+  }
+
+  input {
+    flex: 0 1 16rem;
+    min-width: 0;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 16.5px; // any smaller and an iPhone zooms in on it
+    text-transform: lowercase;
+  }
+
+  button {
+    @include button;
+    align-self: stretch;
+  }
+}
+
 .life canvas {
   display: block;
   cursor: crosshair;
