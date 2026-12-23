@@ -8,7 +8,7 @@ workers_dev = true
 ALLOWED_ORIGINS = "https://anshsarda.github.io"
 # Where new musings are saved.
 GITHUB_REPO = "anshsarda/anshsarda.github.io"
-MUSING_TOPICS = "world,food,reading,people,self" # the same as _data/topics.yml
+MUSING_TOPICS = "world,food,media,people,self" # the same as _data/topics.yml
 
 [[d1_databases]]
 binding = "DB"

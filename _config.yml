@@ -29,8 +29,8 @@ defaults:
     values: { topic: world }
   - scope: { path: _musings/food, type: musings }
     values: { topic: food }
-  - scope: { path: _musings/reading, type: musings }
-    values: { topic: reading }
+  - scope: { path: _musings/media, type: musings }
+    values: { topic: media }
   - scope: { path: _musings/people, type: musings }
     values: { topic: people }
   - scope: { path: _musings/self, type: musings }
@@ -40,3 +40,4 @@ defaults:
 
 plugins:
   - jekyll-sitemap
+  - jekyll-redirect-from
