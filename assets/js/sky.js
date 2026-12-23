@@ -108,7 +108,9 @@
 
   // Stars stay out from behind words, where they would read as stray dots, but
   // show everywhere around them: only the lines of text themselves are covered.
-  const THINGS = '.site-main :is(button, input, select, img, #cells)';
+  // Clothes on the rack are left out, as they slide by: the stars stay put and
+  // the clothes pass in front of them.
+  const THINGS = '.site-main :is(button:not(.hung), input, select, img:not(.hung img), .rack-name, #cells)';
   const range = document.createRange();
   let words = [];
   function findWords() {
