@@ -90,7 +90,7 @@
 
     clouds = makeClouds();
     const next = random(7);
-    stars = Array.from({ length: Math.round((w * h) / 7_500) }, () => {
+    stars = Array.from({ length: Math.round((w * h) / 11_250) }, () => {
       const x = next();
       const margin = w > 900 && (x < 0.23 || x > 0.77);
       return {
@@ -99,7 +99,7 @@
         // A little smaller and fainter towards the middle, where the page is.
         size: next() > (margin ? 0.82 : 0.92) ? 1 : 0,
         faint: next() > (margin ? 0.55 : 0.42),
-        beat: 0.4 + next() * 1.1,
+        beat: 0.12 + next() * 0.33, // one slow breath takes 14 to 52 seconds
         shift: next() * 6.283,
       };
     });
@@ -193,18 +193,18 @@
         const x = Math.floor(star.x * width);
         const y = Math.floor(star.y * height);
         const pulse = still.matches ? 1 : Math.sin(seconds * star.beat + star.shift);
-        if (pulse < -0.8 || !isNight(x, y) || covered(x, y)) continue;
-        dot(x, y, star.faint ? dim : bright);
-        if (star.size && pulse > -0.2) plus(x, y, 1, dim);
+        if (!isNight(x, y) || covered(x, y)) continue;
+        glow(x, y, star.faint ? dim : bright, (pulse + 0.95) / 0.7);
+        if (star.size) glowPlus(x, y, 1, dim, (pulse + 0.4) / 0.7);
       }
       for (const star of shown ? placed : []) {
         const x = Math.floor(star[0] * width);
         const y = Math.floor(star[1] * height);
         if (!isNight(x, y) || covered(x, y)) continue;
-        const pulse = still.matches ? 1 : Math.sin(seconds * 1.3 + star[0] * 40);
+        const pulse = still.matches ? 1 : Math.sin(seconds * 0.4 + star[0] * 40);
         dot(x, y, bright);
         plus(x, y, 1, bright);
-        if (pulse > 0) plus(x, y, 2, dim);
+        glowPlus(x, y, 2, dim, (pulse + 0.35) / 0.7);
       }
       if (meteor) {
         // Edge to edge in under two seconds, with a tail that thins out behind it.
@@ -238,6 +238,30 @@
     dot(x + far, y, color);
     dot(x, y - far, color);
     dot(x, y + far, color);
+  }
+
+  // A pixel let through onto the sky by an amount from 0 to 1, so stars fade
+  // instead of switching on and off.
+  function glow(x, y, color, amount) {
+    if (amount <= 0 || x < 0 || x >= width || y < 0 || y >= height) return;
+    if (amount >= 1) {
+      dot(x, y, color);
+      return;
+    }
+    const under = pixels[y * width + x];
+    let mixed = 255 << 24;
+    for (const shift of [0, 8, 16]) {
+      const a = (under >> shift) & 255;
+      mixed |= Math.round(a + (((color >> shift) & 255) - a) * amount) << shift;
+    }
+    pixels[y * width + x] = mixed;
+  }
+
+  function glowPlus(x, y, far, color, amount) {
+    glow(x - far, y, color, amount);
+    glow(x + far, y, color, amount);
+    glow(x, y - far, color, amount);
+    glow(x, y + far, color, amount);
   }
 
   // Flat clouds, one mark per pixel: # is the cloud, - the line of shade under it.
@@ -323,7 +347,8 @@
     }
   }
 
-  // A satellite: two panels, a body between them and a light that blinks.
+  // A satellite: two panels, a body between them and a light that blinks. Unlike
+  // the stars it shows behind words, or it would blink out on its way across.
   const SATELLITE = ['##.#.##', '##+++##', '##.#.##'];
 
   function paintSatellite(now, isNight) {
@@ -338,10 +363,10 @@
     SATELLITE.forEach((row, dy) => [...row].forEach((mark, dx) => {
       const x = left + dx;
       const y = top + dy;
-      if (mark !== '.' && isNight(x, y) && !covered(x, y)) dot(x, y, mark === '+' ? bright : dim);
+      if (mark !== '.' && isNight(x, y)) dot(x, y, mark === '+' ? bright : dim);
     }));
     const x = left + 3;
-    if (gone % 1.6 < 0.25 && isNight(x, top - 1) && !covered(x, top - 1)) dot(x, top - 1, bright);
+    if (gone % 1.6 < 0.25 && isNight(x, top - 1)) dot(x, top - 1, bright);
   }
 
   // Wing beats, drawn around the middle of the bird. Distant birds are smaller.
