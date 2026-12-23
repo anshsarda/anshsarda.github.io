@@ -430,3 +430,123 @@
   margin-left: auto;
   color: var(--faint);
 }
+
+/* tarot */
+
+.tarot {
+  canvas {
+    display: block;
+    width: 100%;
+    image-rendering: pixelated;
+  }
+
+  .reversed {
+    transform: rotate(180deg);
+  }
+
+  [hidden] {
+    display: none;
+  }
+}
+
+.ask {
+  min-height: 3.2em;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.spread {
+  display: flex;
+  justify-content: space-between;
+}
+
+.slot {
+  width: var(--card);
+}
+
+.card {
+  display: block;
+  width: 100%;
+  aspect-ratio: 71 / 120;
+  margin: 0.4rem 0 0.6rem;
+  padding: 0;
+  border: 0;
+  background: var(--wash);
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.card-name {
+  min-height: 3.2em;
+  font-size: 13.75px;
+}
+
+.deck {
+  display: grid;
+  grid-template-columns: repeat(21, minmax(0, 1fr)) var(--small);
+  margin-top: 1rem;
+
+  button {
+    width: var(--small);
+    padding: 0;
+    border: 0;
+    background: none;
+    transition: translate 0.15s steps(4);
+
+    &:focus-visible {
+      z-index: 1;
+      translate: 0 -12px;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        translate: 0 -12px;
+      }
+    }
+  }
+
+  .taken {
+    visibility: hidden;
+  }
+}
+
+@media (max-width: 600px) {
+  .deck {
+    grid-template-columns: repeat(10, minmax(0, 1fr)) var(--small);
+    row-gap: 0.75rem;
+  }
+
+  .card-name {
+    font-size: 11px;
+  }
+}
+
+.reading {
+  margin-top: 2rem;
+  animation: arrive 0.35s var(--ease) both;
+
+  &:focus {
+    outline: none;
+  }
+
+  button {
+    @include button;
+  }
+}
+
+.closer {
+  width: min(90vw, 80dvh * 71 / 120, 426px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  &::backdrop {
+    background: color-mix(in srgb, var(--ground) 80%, transparent);
+  }
+}
