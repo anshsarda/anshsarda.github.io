@@ -2,6 +2,9 @@ import {
   ACCESSORY_KINDS, FORMALITIES, PATTERNS, TYPES, VIBES,
 } from '../../assets/js/outfit-picker.js';
 
+// Degrees clockwise, or null while nobody has worked out which way is up.
+const cleanTurn = (turn) => (typeof turn === 'number' && Number.isFinite(turn) ? ((Math.round(turn) % 360) + 360) % 360 : null);
+
 const HEX = /^#[0-9a-f]{6}$/i;
 
 const oneOf = (list, value, fallback) => (list.includes(value) ? value : fallback);
@@ -26,6 +29,7 @@ export function cleanTags(raw) {
     vibes: [...new Set(vibes)].slice(0, 3),
     warmth: warmth >= 1 && warmth <= 5 ? warmth : 3,
     rainOk: raw.rainOk === true,
+    turn: cleanTurn(raw.turn),
     accessoryKind: raw.type === 'accessory' ? oneOf(ACCESSORY_KINDS, raw.accessoryKind, 'other') : 'none',
   };
 }
@@ -59,3 +63,17 @@ export const TAG_PROMPT = `Describe the one main piece of clothing in this photo
 Ignore the background, hangers and anyone wearing it. Judge colors as they would look in neutral daylight.
 Sweaters, hoodies and shirts are tops; jackets, coats and blazers are outerwear.
 Formality: casual is everyday wear, semiformal suits a nice dinner or an office, formal belongs with a suit.`;
+
+export const UPRIGHT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['choice'],
+  properties: { choice: { type: 'integer', enum: [1, 2, 3, 4, 5, 6, 7, 8], description: 'The number above the best picture.' } },
+};
+
+export const UPRIGHT_PROMPT = `This sheet shows one piece of clothing turned different ways, with a number above each.
+Which one sits upright and level, the way a shop catalogue would show it?
+Tops, coats and dresses: collar up, hem down. Trousers, shorts and skirts: waistband up. Hats: crown up.
+Shoes seen from the side: soles down and flat, as if standing on the ground. Shoes seen from above or below: toes up.
+Bags: handles up. Anything else: the way it is worn or held.
+If two are close, choose the one that is most level.`;
