@@ -365,6 +365,24 @@
 
 /* contact, cool, and pages that aren't there */
 
+// The astronaut on the lost page, bobbing a whole pixel at a time.
+.adrift {
+  display: block;
+  width: 120px;
+  height: 120px;
+  margin: 12px 0 2rem;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: adrift 6s steps(1) infinite;
+  }
+}
+
+@keyframes adrift {
+  0%, 100% { transform: translateY(0); }
+  20%, 80% { transform: translateY(-6px); }
+  40%, 60% { transform: translateY(-12px); }
+}
+
 .address {
   max-width: none;
   margin-bottom: 1.5rem;
