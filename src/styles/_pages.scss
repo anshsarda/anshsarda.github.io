@@ -2,9 +2,9 @@
 
 .name {
   position: relative;
-  // 7/8 of the width it could fill, then rounded so each of the font's pixels is
+  // 7/10 of the width it could fill, then rounded so each of the font's pixels is
   // a whole number of screen pixels.
-  font-size: calc(100vw / 34 * 0.88 * 7 / 8 * 11);
+  font-size: calc(100vw / 34 * 0.88 * 0.7 * 11);
   font-weight: 400;
   line-height: calc(12em / 11);
   letter-spacing: 0;
@@ -30,13 +30,13 @@
 
 @supports (font-size: round(down, 1vw, 1px)) {
   .name {
-    font-size: calc(round(round(down, (100vw - 2 * var(--side)) / 34, 1px) * 7 / 8, 1px) * 11);
+    font-size: calc(round(round(down, (100vw - 2 * var(--side)) / 34, 1px) * 0.7, 1px) * 11);
   }
 }
 
 @media (min-width: 640px) {
   .name {
-    font-size: calc((100vw - 2 * var(--side)) / 70 * 7 / 8 * 11);
+    font-size: calc((100vw - 2 * var(--side)) / 70 * 0.7 * 11);
 
     span {
       display: inline-block;
@@ -47,7 +47,7 @@
 
   @supports (font-size: round(down, 1vw, 1px)) {
     .name {
-      font-size: calc(round(round(down, (100vw - 2 * var(--side)) / 70, 1px) * 7 / 8, 1px) * 11);
+      font-size: calc(round(round(down, (100vw - 2 * var(--side)) / 70, 1px) * 0.7, 1px) * 11);
     }
   }
 }
