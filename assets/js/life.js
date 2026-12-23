@@ -1,10 +1,8 @@
-// Conway's Game of Life on a board that wraps around, starting from the name.
-import { cells, PITCH, ROWS } from './letters.js';
+// Conway's Game of Life on a board that wraps around, starting from the visitor's first name.
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('cells');
 const context = canvas.getContext('2d');
-const still = matchMedia('(prefers-reduced-motion: reduce)');
 const PACE = 90;
 
 let size = 8;
@@ -14,30 +12,79 @@ let board = new Uint8Array(0);
 let warmth = new Float32Array(0); // how recently each cell was alive, for the fade
 let generation = 0;
 let playing = false;
-let touched = false; // whether the visitor has done anything yet
+let changed = false; // whether the board is no longer just the name
 let ink = '';
+
+// The name as cells, one list of [x, y] pairs for each line. The browser writes it
+// in the page's font at the font's own size, 11px, where a pixel is a cell. So any
+// name works, accents and other alphabets included.
+const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+const FONT = '11px "Departure Mono", monospace';
+const LETTER = 8; // how tall a letter is, without its tail
+const LINE = 14; // from one line to the next
+
+function width(text) {
+  pen.font = FONT;
+  return Math.ceil(pen.measureText(text).width);
+}
+
+function trace(text) {
+  pen.canvas.width = width(text) + 8;
+  pen.canvas.height = 24;
+  pen.font = FONT;
+  pen.fillText(text, 4, 14);
+  const { data } = pen.getImageData(0, 0, pen.canvas.width, 24);
+  const found = [];
+  for (let i = 3; i < data.length; i += 4) {
+    const at = (i - 3) / 4;
+    if (data[i] > 127) found.push([at % pen.canvas.width, Math.floor(at / pen.canvas.width) - 14 + LETTER]);
+  }
+  return found;
+}
+
+const letters = (text) => (Intl.Segmenter ? [...new Intl.Segmenter().segment(text)].map((part) => part.segment) : [...text]);
+
+// Only a name too long for the smallest cells needs a second line.
+function lines(text) {
+  const found = [''];
+  for (const letter of letters(text)) {
+    if (found.at(-1) && width(found.at(-1) + letter) > columns - 2) found.push('');
+    found[found.length - 1] += letter;
+  }
+  return found;
+}
+
+const typed = () => $('first-name').value.trim().toLowerCase();
 
 function start() {
   board.fill(0);
   warmth.fill(0);
   generation = 0;
-  const words = columns >= PITCH * 10 + 4 ? ['ansh sarda'] : ['ansh', 'sarda'];
-  words.forEach((word, line) => {
-    const left = Math.floor((columns - (word.length * PITCH - 2)) / 2);
-    const top = Math.floor((rows - words.length * (ROWS + 3) + 3) / 2) + line * (ROWS + 3);
-    for (const [x, y] of cells(word)) board[(top + y) * columns + left + x] = 1;
+  changed = false;
+  const name = typed();
+  const written = name ? lines(name) : [];
+  written.forEach((line, i) => {
+    const found = trace(line);
+    const xs = found.map(([x]) => x);
+    const left = Math.floor((columns - Math.max(...xs) - Math.min(...xs)) / 2);
+    const top = Math.floor((rows - LETTER - (written.length - 1) * LINE) / 2) + i * LINE;
+    for (const [x, y] of found) {
+      if (x + left >= 0 && x + left < columns && y + top >= 0 && y + top < rows) board[(y + top) * columns + x + left] = 1;
+    }
   });
+  canvas.setAttribute('aria-label', `Conway's Game of Life${name ? `, starting from the name ${name}` : ''}`);
   draw();
 }
 
+// Make the board fit the page, with smaller cells if the name is long.
 function resize() {
-  const width = canvas.parentElement.clientWidth;
-  const next = width > 600 ? 8 : 6;
-  if (columns === Math.floor(width / next) && size === next) return;
+  const room = canvas.parentElement.clientWidth;
+  const next = Math.max(4, Math.min(room > 600 ? 8 : 6, Math.floor(room / (width(typed()) + 4))));
+  if (columns === Math.floor(room / next) && size === next) return;
   const before = { board, columns, rows };
   size = next;
-  columns = Math.floor(width / size);
-  rows = Math.round(Math.min(width * 0.62, 460) / size);
+  columns = Math.floor(room / size);
+  rows = Math.round(Math.min(room * 0.62, 460) / size);
   const ratio = devicePixelRatio || 1;
   canvas.width = columns * size * ratio;
   canvas.height = rows * size * ratio;
@@ -46,7 +93,7 @@ function resize() {
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
   board = new Uint8Array(columns * rows);
   warmth = new Float32Array(columns * rows);
-  if (!touched) {
+  if (!changed) {
     start();
     return;
   }
@@ -78,6 +125,7 @@ function step() {
   board.forEach((alive, i) => { warmth[i] = alive ? 1 : warmth[i] * 0.72; });
   board = next;
   generation += 1;
+  changed = true;
 }
 
 function draw() {
@@ -123,12 +171,34 @@ $('play').addEventListener('click', () => play(!playing));
 $('step').addEventListener('click', () => { play(false); step(); draw(); });
 $('clear').addEventListener('click', () => {
   play(false);
+  changed = true;
   board.fill(0);
   warmth.fill(0);
   generation = 0;
   draw();
 });
 $('again').addEventListener('click', () => { play(false); start(); });
+
+/* the name: its letters land on the board as they are typed, and enter sets them going */
+
+function write() {
+  play(false);
+  changed = false;
+  resize();
+  start();
+}
+$('first-name').addEventListener('input', write);
+$('ask').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!typed()) {
+    $('first-name').focus();
+    return;
+  }
+  write();
+  $('first-name').blur(); // puts a phone's keyboard away
+  play(true);
+});
+
 canvas.addEventListener('keydown', (event) => {
   if (event.key !== ' ') return;
   event.preventDefault();
@@ -160,6 +230,7 @@ canvas.addEventListener('pointerdown', (event) => {
   if (event.button) return;
   canvas.setPointerCapture(event.pointerId);
   stroke = { value: null, at: null };
+  changed = true;
   touch(event);
 });
 canvas.addEventListener('pointermove', (event) => { if (stroke) touch(event); });
@@ -169,10 +240,12 @@ function readInk() {
   ink = getComputedStyle(document.documentElement).getPropertyValue('--ink');
 }
 
-for (const kind of ['pointerdown', 'keydown']) $('life').addEventListener(kind, () => { touched = true; }, { capture: true });
 $('life').hidden = false;
 readInk();
 resize();
 addEventListener('resize', resize);
 document.addEventListener('skychange', () => { readInk(); draw(); });
-if (!still.matches) setTimeout(() => { if (!touched) play(true); }, 1400);
+// Not on touch screens, where it would bring the keyboard up over the page.
+if (matchMedia('(hover: hover)').matches) $('first-name').focus({ preventScroll: true });
+// The browser may have kept a name from before, typed before the font arrived.
+document.fonts.load(FONT).catch(() => {}).then(() => { if (typed() && !changed) write(); });
