@@ -30,12 +30,19 @@ function paintMoon() {
   moon.setAttribute('aria-label', day ? 'sun, switch to night' : 'moon, switch to day');
 }
 
+// The outfits page follows the real sky. Pressing its moon only lasts until you
+// leave, and never touches what was picked for the other pages.
+const live = 'liveSky' in root.dataset;
+let picked = false;
+
 function setSky(next) {
   const box = moon.getBoundingClientRect();
   window.sky.set(next, box.left + box.width / 2, box.top + box.height / 2);
   if (next === 'day') root.dataset.sky = 'day';
   else delete root.dataset.sky;
-  try { localStorage.setItem('sky', next); } catch { /* only for this page, then */ }
+  if (!live) {
+    try { localStorage.setItem('sky', next); } catch { /* only for this page, then */ }
+  }
   matchSky();
   document.dispatchEvent(new Event('skychange'));
 }
@@ -53,10 +60,24 @@ function catchUp() {
   try { kept = localStorage.getItem('sky') || 'night'; } catch { return; }
   if (kept !== window.sky.now) setSky(kept);
 }
-addEventListener('storage', (event) => { if (event.key === 'sky') catchUp(); });
-addEventListener('pageshow', (event) => { if (event.persisted) catchUp(); });
 
-const otherSky = () => setSky(window.sky.now === 'day' ? 'night' : 'day');
+function followSun() {
+  const next = window.daylight() ? 'day' : 'night';
+  if (!picked && !document.hidden && next !== window.sky.now) setSky(next);
+}
+
+if (live) {
+  setInterval(followSun, 60_000);
+  document.addEventListener('visibilitychange', followSun);
+} else {
+  addEventListener('storage', (event) => { if (event.key === 'sky') catchUp(); });
+  addEventListener('pageshow', (event) => { if (event.persisted) catchUp(); });
+}
+
+const otherSky = () => {
+  picked = true;
+  setSky(window.sky.now === 'day' ? 'night' : 'day');
+};
 moon.addEventListener('click', otherSky);
 matchSky();
 setInterval(() => {
@@ -73,6 +94,7 @@ addEventListener('click', (event) => {
   const empty = event.target === root || event.target.matches('body, .site-shell, .site-main');
   const moved = pressed && Math.hypot(event.clientX - pressed.clientX, event.clientY - pressed.clientY) > 6;
   if (!empty || moved || window.sky.now !== 'night' || String(getSelection())) return;
+  if (window.skyWeather?.stars === 0) return; // it would be behind the clouds
   window.sky.place(event.clientX, event.clientY);
 });
 

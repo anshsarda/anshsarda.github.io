@@ -48,6 +48,7 @@ npm run css          # or npm run css:watch
 
 - `assets/js/new-musing.js` is the hidden window for writing a musing, and `musing-file.js` makes the file.
 - `assets/js/sky.js` draws the background, the stars and the change between night and day.
+- `assets/js/sky-weather.js` and `daylight.js` make the sky on the outfits page match Lower Haight: its weather, and whether the sun is up.
 - `assets/js/moon.js` works out tonight's moon.
 - `assets/js/site.js` runs the moon button, search, copying, and stars left by clicking the sky.
 - `assets/js/name.js` and `life.js` each belong to one page: home and cool/life.

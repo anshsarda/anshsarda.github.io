@@ -38,6 +38,13 @@ $faint: var(--faint);
   }
 }
 
+.outfits .unlock p {
+  flex-basis: 100%;
+  margin: 0;
+  color: $faint;
+  font-size: 13.75px;
+}
+
 .unlock {
   display: flex;
   flex-wrap: wrap;

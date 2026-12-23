@@ -71,7 +71,6 @@ async function openWardrobe() {
   $('wardrobe').hidden = false;
   say();
   show('rack');
-  updateWeather();
 }
 
 $('unlock').addEventListener('submit', async (event) => {
@@ -104,6 +103,7 @@ async function readSky() {
     if (!response.ok) throw new Error(`weather answered ${response.status}`);
     weather = readWeather((await response.json()).current);
     weatherAt = Date.now();
+    window.skyWeather.show(weather);
     const parts = [
       PLACE, `${Math.round(weather.temperature)}°F`,
       `feels like ${Math.round(weather.feelsLike)}°`, weather.sky,
@@ -117,6 +117,7 @@ async function readSky() {
     console.warn('weather failed:', error);
     if (Date.now() - weatherAt > WEATHER_LASTS) {
       weather = null;
+      window.skyWeather.show(null);
       $('weather').textContent = `${PLACE} · the weather isn't available right now`;
     }
   }
@@ -131,12 +132,13 @@ function checkWeather() {
 const weatherIsFresh = () => weather && Date.now() - weatherAt < WEATHER_EVERY;
 
 function updateWeather() {
-  if (document.hidden || $('wardrobe').hidden || weatherIsFresh() || Date.now() - triedAt < 50_000) return;
+  if (document.hidden || weatherIsFresh() || Date.now() - triedAt < 50_000) return;
   checkWeather();
 }
 
 setInterval(updateWeather, 60_000);
 document.addEventListener('visibilitychange', updateWeather);
+updateWeather(); // locked or not, for the sky
 
 /* photos */
 

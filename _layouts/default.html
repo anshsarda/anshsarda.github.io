@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"{% if page.live_sky %} data-live-sky{% endif %}>
 {% include head.html %}
 <body>
 <canvas class="sky" id="sky" aria-hidden="true"></canvas>
-<script src="{{ "/assets/js/sky.js" | relative_url }}"></script>
+{% if page.live_sky %}<script src="{{ "/assets/js/sky-weather.js" | relative_url }}"></script>
+{% endif %}<script src="{{ "/assets/js/sky.js" | relative_url }}"></script>
 <a class="skip" href="#main">skip to the page</a>
 
 <div class="site-shell">
