@@ -2,6 +2,7 @@ import {
   ACCESSORY_KINDS, FORMALITIES, PATTERNS, TYPES, VIBES, explain, pickOutfit, swapPiece,
 } from './outfit-picker.js';
 import { mainColors, pixelize } from './pixelize.js';
+import { tilt, turnsAround, turnsToTry } from './upright.js';
 import { PLACE, WEATHER_URL, readWeather } from './weather.js';
 
 const $ = (id) => document.getElementById(id);
@@ -71,6 +72,7 @@ async function openWardrobe() {
   $('wardrobe').hidden = false;
   say();
   show('rack');
+  straighten();
 }
 
 $('unlock').addEventListener('submit', async (event) => {
@@ -146,18 +148,37 @@ const photos = new Map(); // piece id -> promise of a data URL
 
 const SHARP = 8; // drawn this many times larger, so scaling keeps every pixel the same size
 
-async function readPixels(url) {
+const pixelsOf = (canvas) => canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+
+async function readPhotoUrl(url) {
   const photo = new Image();
   photo.src = url;
   await photo.decode();
-  const { width, height } = photo;
-  return draw(photo, width, height).getContext('2d').getImageData(0, 0, width, height);
+  return draw(photo, photo.width, photo.height);
+}
+
+// Turned clockwise and cropped to what is left.
+function turned(canvas, degrees) {
+  if (!degrees) return canvas;
+  const angle = (degrees * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(angle));
+  const sin = Math.abs(Math.sin(angle));
+  const result = el('canvas', {
+    width: Math.ceil(canvas.width * cos + canvas.height * sin),
+    height: Math.ceil(canvas.width * sin + canvas.height * cos),
+  });
+  const context = result.getContext('2d', { willReadFrequently: true });
+  context.translate(result.width / 2, result.height / 2);
+  context.rotate(angle);
+  context.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+  const box = clothingBox(result);
+  return box ? draw(result, box[2], box[3], box) : result;
 }
 
 // Done whenever a photo is shown, not when it is saved. The service keeps the
 // plain photo, so older pieces match too and the look can still change.
-async function asPixels(url) {
-  const small = pixelize(await readPixels(url));
+async function asPixels(url, turn) {
+  const small = pixelize(pixelsOf(turned(await readPhotoUrl(url), turn)));
   const canvas = el('canvas', { width: small.width, height: small.height });
   canvas.getContext('2d').putImageData(new ImageData(small.data, small.width, small.height), 0, 0);
   const large = el('canvas', { width: small.width * SHARP, height: small.height * SHARP });
@@ -167,9 +188,11 @@ async function asPixels(url) {
   return large.toDataURL();
 }
 
+const storedPhoto = async (piece) => (await call(`/pieces/${piece.id}/photo`)).text();
+
 function loadPhoto(img, piece) {
   if (!photos.has(piece.id)) {
-    const loading = call(`/pieces/${piece.id}/photo`).then((response) => response.text()).then(asPixels);
+    const loading = storedPhoto(piece).then((url) => asPixels(url, piece.turn));
     loading.catch(() => photos.delete(piece.id));
     photos.set(piece.id, loading);
   }
@@ -220,24 +243,22 @@ function renderRack() {
     seen.observe(item);
     return item;
   }));
-  turnClothes();
+  lightClothes();
 }
 
 const middle = (item) => item.offsetLeft + item.offsetWidth / 2;
 const centre = () => rack.scrollLeft + rack.clientWidth / 2;
 let centred = null;
 
-// The piece in the middle faces you and its neighbours turn side-on, the way
-// clothes do when you part them on a rail.
-function turnClothes() {
+// The piece in the middle is lit and its neighbours stand in shadow.
+function lightClothes() {
   const items = [...rack.querySelectorAll('.hung')];
   if (!items.length) return;
   const at = centre();
   let nearest = Infinity;
   for (const item of items) {
     const offset = (middle(item) - at) / (item.offsetWidth * 0.75);
-    item.style.setProperty('--turn', Math.max(-1, Math.min(1, offset)).toFixed(3));
-    item.style.zIndex = 100 - Math.min(99, Math.round(Math.abs(offset) * 10));
+    item.style.setProperty('--away', Math.min(1, Math.abs(offset)).toFixed(3));
     if (Math.abs(offset) < nearest) {
       nearest = Math.abs(offset);
       centred = item;
@@ -251,8 +272,8 @@ const glideTo = (item) => rack.scrollTo({
   behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
 });
 
-rack.addEventListener('scroll', () => requestAnimationFrame(turnClothes), { passive: true });
-window.addEventListener('resize', turnClothes);
+rack.addEventListener('scroll', () => requestAnimationFrame(lightClothes), { passive: true });
+window.addEventListener('resize', lightClothes);
 
 rack.addEventListener('keydown', (event) => {
   const step = { ArrowLeft: 'previousElementSibling', ArrowRight: 'nextElementSibling' }[event.key];
@@ -446,8 +467,86 @@ async function recognize(photo) {
 
 // What can be told without Claude: only the colors, and only once cut out.
 async function guess(photo) {
-  const colors = mainColors(await readPixels(photo));
+  const colors = mainColors(pixelsOf(await readPhotoUrl(photo)));
   return colors.length ? { ...BLANK, colors } : BLANK;
+}
+
+/* turning photos upright */
+
+const SHEET_CELL = 300;
+
+// Draws the piece turned each way worth trying, numbered, for Claude to choose from.
+function turnSheet(canvas, turns) {
+  const label = 40;
+  const sheet = el('canvas', { width: SHEET_CELL * 4, height: (SHEET_CELL + label) * Math.ceil(turns.length / 4) });
+  const context = sheet.getContext('2d');
+  context.fillStyle = '#a8a8a8'; // black and white clothes both show on this
+  context.fillRect(0, 0, sheet.width, sheet.height);
+  context.fillStyle = '#000';
+  context.font = 'bold 30px sans-serif';
+  context.textAlign = 'center';
+  turns.forEach((turn, i) => {
+    const left = (i % 4) * SHEET_CELL;
+    const top = Math.floor(i / 4) * (SHEET_CELL + label);
+    const piece = fit(turned(canvas, turn), SHEET_CELL - 24);
+    context.fillText(String(i + 1), left + SHEET_CELL / 2, top + 32);
+    context.drawImage(piece, left + (SHEET_CELL - piece.width) / 2, top + label + (SHEET_CELL - piece.height) / 2);
+  });
+  return sheet.toDataURL('image/jpeg', 0.85);
+}
+
+// How far to turn a photo, or null if that couldn't be worked out.
+async function findTurn(url) {
+  try {
+    const canvas = await readPhotoUrl(url);
+    const best = async (turns) => {
+      const { choice } = await (await call('/upright', { method: 'POST', json: { photo: turnSheet(canvas, turns) } })).json();
+      return turns[choice - 1];
+    };
+    const turns = turnsToTry(tilt(pixelsOf(fit(canvas, 300))));
+    const turn = await best(turns) ?? 0;
+    if (turns.indexOf(turn) >= 4) return turn; // already levelled by its edges
+    return await best(turnsAround(turn)) ?? turn;
+  } catch (error) {
+    console.warn('turning upright failed:', error);
+    return null;
+  }
+}
+
+// Pieces saved before photos were turned get theirs worked out once, one by one.
+let straightening = false;
+async function straighten() {
+  if (straightening) return;
+  straightening = true;
+  try {
+    for (const piece of pieces.filter((one) => typeof one.turn !== 'number')) {
+      const turn = await findTurn(await storedPhoto(piece));
+      if (turn === null) break; // it won't go better for the next one
+      const latest = pieces.find((one) => one.id === piece.id); // it may have been edited or deleted meanwhile
+      if (!latest || typeof latest.turn === 'number') continue;
+      const saved = await (await call(`/pieces/${latest.id}`, { method: 'PUT', json: { ...latest, turn } })).json();
+      if (saved.turn !== turn) break; // a service from before this can't keep it
+      setTurn(piece.id, turn);
+    }
+  } catch (error) {
+    console.warn('turning upright stopped:', error);
+  }
+  straightening = false;
+}
+
+// Changes the piece in place, since the outfit on show may hold it too.
+function setTurn(id, turn) {
+  const piece = pieces.find((one) => one.id === id);
+  if (!piece) return;
+  piece.turn = turn;
+  photos.delete(id);
+  const img = rack.querySelector(`[data-id="${id}"] img`);
+  if (img) loadPhoto(img, piece);
+  if (editing?.piece?.id === id && typeof editing.turn !== 'number') {
+    editing.turn = turn;
+    showTurn();
+    loadPhoto($('editor-photo'), piece);
+  }
 }
 
 /* adding and editing */
@@ -455,7 +554,7 @@ async function guess(photo) {
 const BLANK = {
   name: '', type: 'top', formality: 'casual', colors: ['#808080'], pattern: 'solid', vibes: [], warmth: 3, rainOk: false, accessoryKind: 'other',
 };
-let editing = null; // { piece } for one already saved, { photo } for a new one
+let editing = null; // { piece, turn } for one already saved, { photo, turn } for a new one
 let queue = [];
 let queued = 0;
 
@@ -510,11 +609,12 @@ function readEditor() {
     warmth: Number(data.get('warmth')),
     rainOk: data.has('rainOk'),
     accessoryKind: data.get('accessoryKind'),
+    turn: editing.turn,
   };
 }
 
 function edit(piece) {
-  editing = { piece };
+  editing = { piece, turn: piece.turn };
   fillEditor(piece);
   $('editor-photo').removeAttribute('src');
   $('editor-photo').className = '';
@@ -522,6 +622,7 @@ function edit(piece) {
   $('save').disabled = false;
   $('refill').hidden = false;
   $('refill').disabled = false;
+  showTurn();
   $('delete').hidden = false;
   delete $('delete').dataset.sure;
   $('cancel').textContent = 'cancel';
@@ -545,6 +646,7 @@ async function addNext() {
   $('editor-fields').replaceChildren();
   $('save').disabled = true;
   $('refill').hidden = true;
+  $('turn-field').hidden = true;
   $('delete').hidden = true;
   $('cancel').textContent = queue.length ? 'skip' : 'cancel';
   show('editor');
@@ -555,16 +657,19 @@ async function addNext() {
     if (editing !== current) return;
     img.src = canvas.toDataURL('image/jpeg', 0.8);
     current.original = canvas.toDataURL('image/jpeg', 0.85);
-    const [{ photo, cut }, { tags, problem }] = await Promise.all([cutOut(canvas), recognize(current.original)]);
-    const [pixels, details] = await Promise.all([asPixels(photo), tags || (cut ? guess(photo) : BLANK)]);
+    const cutting = cutOut(canvas).then(async (result) => ({ ...result, turn: await findTurn(result.photo) }));
+    const [{ photo, cut, turn }, { tags, problem }] = await Promise.all([cutting, recognize(current.original)]);
+    const [pixels, details] = await Promise.all([asPixels(photo, turn), tags || (cut ? guess(photo) : BLANK)]);
     if (editing !== current) return;
     current.photo = photo;
+    current.turn = turn;
     current.pixels = pixels;
     img.src = pixels;
     img.className = '';
     fillEditor(details);
     $('refill').hidden = false;
     $('refill').disabled = false;
+    showTurn();
     $('save').disabled = false;
     const problems = [];
     if (!cut) problems.push("the background couldn't be removed, so this is the whole photo");
@@ -592,6 +697,26 @@ function finishEditing() {
 
 $('cancel').addEventListener('click', finishEditing);
 
+function showTurn() {
+  $('turn-field').hidden = false;
+  $('turn').value = editing.turn || 0;
+}
+
+$('turn').addEventListener('input', async () => {
+  const current = editing;
+  current.turn = Number($('turn').value);
+  const { turn } = current;
+  try {
+    current.photo ||= await storedPhoto(current.piece);
+    const pixels = await asPixels(current.photo, turn);
+    if (editing !== current || current.turn !== turn) return; // turned again meanwhile
+    current.pixels = pixels;
+    $('editor-photo').src = pixels;
+  } catch (error) {
+    if (editing === current) say(error.message);
+  }
+});
+
 // For pieces saved without details, or another try when the first one failed.
 $('refill').addEventListener('click', async () => {
   const current = editing;
@@ -599,7 +724,7 @@ $('refill').addEventListener('click', async () => {
   say('working out what it is…');
   let result;
   try {
-    const photo = current.original || await (await call(`/pieces/${current.piece.id}/photo`)).text();
+    const photo = current.original || await storedPhoto(current.piece);
     result = await recognize(photo);
   } catch (error) {
     result = { problem: error.message };
@@ -620,6 +745,7 @@ $('editor').addEventListener('submit', async (event) => {
     if (current.piece) {
       const saved = await (await call(`/pieces/${current.piece.id}`, { method: 'PUT', json: tags })).json();
       pieces = pieces.map((piece) => (piece.id === saved.id ? saved : piece));
+      photos.delete(saved.id);
     } else {
       const saved = await (await call('/pieces', { method: 'POST', json: { tags, photo: current.photo } })).json();
       photos.set(saved.id, Promise.resolve(current.pixels));

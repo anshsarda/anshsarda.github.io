@@ -39,7 +39,9 @@ noindex: true
     </section>
 
     <form class="editor" id="editor" hidden>
-      <div class="editor-photo"><img id="editor-photo" alt=""></div>
+      <div class="editor-photo"><img id="editor-photo" alt="">
+        <label id="turn-field">turn <input type="range" id="turn" min="0" max="355" step="5"></label>
+      </div>
       <div class="editor-fields" id="editor-fields"></div>
       <div class="actions">
         <button type="submit" id="save">save</button>

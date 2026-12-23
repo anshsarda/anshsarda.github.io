@@ -2,7 +2,7 @@
 
 The private half of the [outfits tab](../outfits.html): a Cloudflare Worker that
 checks the password, stores the wardrobe, removes photo backgrounds and asks
-Claude to tag each piece. The page itself is public; all of that needs the password.
+Claude to tag each piece and to say which way up it goes. The page itself is public; all of that needs the password.
 
 It also publishes musings written on the site, which needs no password.
 

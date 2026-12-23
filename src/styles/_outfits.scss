@@ -138,7 +138,6 @@ $faint: var(--faint);
   padding: 0 calc(50% - 5.5rem);
   overflow-x: auto;
   overflow-y: hidden;
-  perspective: 900px;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
   cursor: grab;
@@ -170,12 +169,12 @@ $faint: var(--faint);
 }
 
 .outfits .rack .hung {
-  // --turn runs from -1 (left of centre) through 0 (facing you) to 1.
-  --turn: 0;
+  // From 0 in the middle to 1 away from it.
+  --away: 0;
   position: relative;
   flex: 0 0 11rem;
   height: 100%;
-  margin: 0 -2.9rem;
+  margin: 0 0.5rem;
   padding: 0;
   border: 0;
   background: none;
@@ -211,9 +210,7 @@ $faint: var(--faint);
   display: block;
   position: absolute;
   inset: 0;
-  transform: rotateY(calc(var(--turn) * -58deg));
-  transform-origin: 50% 0;
-  filter: brightness(calc(1 - 0.35 * max(var(--turn), -1 * var(--turn))));
+  filter: brightness(calc(1 - 0.35 * var(--away)));
   transition: transform 0.15s ease-out;
 
   svg {
@@ -242,12 +239,10 @@ $faint: var(--faint);
 
 .hung:hover .hung-inner,
 .hung:active .hung-inner {
-  transform: rotateY(calc(var(--turn) * -40deg)) rotateX(-7deg);
+  transform: translateY(3px);
 }
 
 .shelf .hung-inner {
-  transform-origin: 50% 100%;
-
   img {
     top: auto;
     bottom: 2.5rem;
@@ -258,6 +253,7 @@ $faint: var(--faint);
 
 .outfits .rack-name {
   min-height: 1.3em;
+  max-width: none;
   margin-top: 0.5rem;
   color: var(--ink);
   text-align: center;
@@ -326,6 +322,21 @@ $faint: var(--faint);
 
   .actions {
     grid-column: 1 / -1;
+  }
+}
+
+.editor-photo label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+  color: $faint;
+  font-size: 13.75px;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--ink);
   }
 }
 
@@ -417,7 +428,7 @@ $faint: var(--faint);
 
   .hung:hover .hung-inner,
   .hung:active .hung-inner {
-    transform: rotateY(calc(var(--turn) * -58deg));
+    transform: none;
   }
 }
 

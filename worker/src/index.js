@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { publishMusing } from './musings.js';
-import { cleanTags, TAG_PROMPT, TAG_SCHEMA } from './tags.js';
+import { cleanTags, TAG_PROMPT, TAG_SCHEMA, UPRIGHT_PROMPT, UPRIGHT_SCHEMA } from './tags.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const UNLOCKED_FOR = 30 * DAY;
@@ -91,7 +91,8 @@ function whyClaudeFailed(error) {
   return `Claude could not answer${error.status ? ` (${error.status})` : ''}`;
 }
 
-async function tag(request, env) {
+// Shows Claude the photo in the request and returns its answer, or null if there was none.
+async function askAboutPhoto(request, env, prompt, schema) {
   const { photo } = await readJson(request, MAX_PHOTO);
   if (typeof photo !== 'string' || !PHOTO.test(photo)) throw new HttpError(400, 'expected a photo');
   if (!env.ANTHROPIC_API_KEY) throw new HttpError(503, 'tagging is not set up yet');
@@ -106,12 +107,12 @@ async function tag(request, env) {
       // If a safety check wrongly declines a photo, another model answers instead.
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: TAG_SCHEMA } },
+      output_config: { effort: 'low', format: { type: 'json_schema', schema } },
       messages: [{
         role: 'user',
         content: [
           { type: 'image', source: { type: 'base64', media_type: header.slice(5, -7), data } },
-          { type: 'text', text: TAG_PROMPT },
+          { type: 'text', text: prompt },
         ],
       }],
     });
@@ -122,9 +123,20 @@ async function tag(request, env) {
   }
 
   const text = response.content.filter((block) => block.type === 'text').map((block) => block.text).join('');
-  const tags = response.stop_reason === 'end_turn' ? cleanTags(JSON.parse(text)) : null;
+  return response.stop_reason === 'end_turn' ? JSON.parse(text) : null;
+}
+
+async function tag(request, env) {
+  const tags = cleanTags(await askAboutPhoto(request, env, TAG_PROMPT, TAG_SCHEMA));
   if (!tags) throw new HttpError(502, 'could not recognize this piece');
   return Response.json(tags);
+}
+
+// The photo is a sheet of the same piece turned different ways, numbered from 1.
+async function upright(request, env) {
+  const answer = await askAboutPhoto(request, env, UPRIGHT_PROMPT, UPRIGHT_SCHEMA);
+  if (!answer) throw new HttpError(502, 'could not tell which way is up');
+  return Response.json({ choice: answer.choice });
 }
 
 const toPiece = (row) => ({ id: row.id, ...JSON.parse(row.tags), createdAt: row.created_at, lastWorn: row.last_worn });
@@ -207,6 +219,7 @@ async function route(request, env) {
     case 'GET /pieces/:id/photo': return getPhoto(id, env);
     case 'POST /cutout': return cutout(request, env);
     case 'POST /tag': return tag(request, env);
+    case 'POST /upright': return upright(request, env);
     case 'POST /worn': return markWorn(request, env);
     default: throw new HttpError(404, 'not found');
   }
