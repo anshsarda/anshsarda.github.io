@@ -52,6 +52,7 @@ npm run css          # or npm run css:watch
 - `assets/js/moon.js` works out tonight's moon.
 - `assets/js/site.js` runs the moon button, search, copying, and stars left by clicking the sky.
 - `assets/js/name.js` and `life.js` each belong to one page: home and cool/life.
+- `assets/js/tarot.js` is the tarot page. `tarot-art.js` draws the cards and `tarot-cards.js` holds what they mean.
 - `assets/js/outfits.js` is the outfits tab. `outfit-picker.js` chooses the clothes, `weather.js` reads the sky and
   `pixelize.js` redraws the photos. Its private half is in [`worker/`](worker/README.md).
 
