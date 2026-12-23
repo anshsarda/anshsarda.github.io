@@ -67,6 +67,8 @@
   let change = null; // { from, x, y, start } while one sky wipes over the other
   let meteor = null;
   let nextMeteor = performance.now() + 6000;
+  let satellite = null;
+  let nextSatellite = performance.now() + 20_000 + Math.random() * 40_000;
   let flock = null;
   let nextFlock = performance.now() + 3500;
   const pointer = { x: 0, y: 0, toX: 0, toY: 0, glow: 0, toGlow: 0 };
@@ -218,6 +220,7 @@
         }
         if (head > width + tail) meteor = null;
       }
+      if (satellite) paintSatellite(now, isNight);
     }
     if (live) {
       const sun = document.getElementById('moon')?.getBoundingClientRect();
@@ -320,6 +323,27 @@
     }
   }
 
+  // A satellite: two panels, a body between them and a light that blinks.
+  const SATELLITE = ['##.#.##', '##+++##', '##.#.##'];
+
+  function paintSatellite(now, isNight) {
+    const gone = (now - satellite.start) / 1000;
+    const along = gone * 9 - 4; // cells a second
+    if (along > width + 4) {
+      satellite = null;
+      return;
+    }
+    const left = Math.round(satellite.way > 0 ? along : width - along) - 3;
+    const top = Math.round(satellite.y + (along / width) * satellite.drop) - 1;
+    SATELLITE.forEach((row, dy) => [...row].forEach((mark, dx) => {
+      const x = left + dx;
+      const y = top + dy;
+      if (mark !== '.' && isNight(x, y) && !covered(x, y)) dot(x, y, mark === '+' ? bright : dim);
+    }));
+    const x = left + 3;
+    if (gone % 1.6 < 0.25 && isNight(x, top - 1) && !covered(x, top - 1)) dot(x, top - 1, bright);
+  }
+
   // Wing beats, drawn around the middle of the bird. Distant birds are smaller.
   const WINGS = {
     near: [
@@ -403,6 +427,17 @@
       }
       nextMeteor = now + 14_000 + Math.random() * 20_000;
     }
+    if (now > nextSatellite && !satellite) {
+      if (sky === 'night' && !still.matches && live?.dry !== false) {
+        satellite = {
+          way: Math.random() < 0.5 ? 1 : -1,
+          y: height * (0.08 + Math.random() * 0.25),
+          drop: height * (Math.random() - 0.5) * 0.12,
+          start: now,
+        };
+      }
+      nextSatellite = now + 90_000 + Math.random() * 90_000;
+    }
     if (now > nextFlock && !flock) {
       if (sky === 'day' && !still.matches && live?.dry !== false) flock = gatherFlock(now);
       nextFlock = now + 18_000 + Math.random() * 27_000;
@@ -410,6 +445,7 @@
     if (change && now - change.start > 1000) {
       change = null;
       if (sky === 'night') flock = null;
+      else satellite = null;
     }
     paint(now);
   }
