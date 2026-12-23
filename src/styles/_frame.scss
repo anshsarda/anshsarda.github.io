@@ -110,6 +110,11 @@
   }
 }
 
+// Behind thick cloud on the outfits page.
+[data-weather]:not([data-weather="clear"], [data-weather="partly cloudy"]) .moon canvas {
+  opacity: 0.35;
+}
+
 .moon-name {
   position: absolute;
   top: calc(100% + 0.75rem);

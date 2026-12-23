@@ -29,4 +29,9 @@
     document.documentElement.classList.add('js');
     try { if (localStorage.getItem('sky') === 'day') document.documentElement.dataset.sky = 'day'; } catch {}
   </script>
+  {% if page.live_sky %}<script src="{{ "/assets/js/daylight.js" | relative_url }}"></script>
+  <script>
+    if (daylight()) document.documentElement.dataset.sky = 'day';
+    else delete document.documentElement.dataset.sky;
+  </script>{% endif %}
 </head>

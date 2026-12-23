@@ -5,6 +5,7 @@
   const canvas = document.getElementById('sky');
   const context = canvas.getContext('2d', { alpha: false });
   const root = document.documentElement;
+  const live = window.skyWeather; // only on the outfits page, see sky-weather.js
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const MAX_CELLS = 130_000; // bigger pixels on huge screens instead of more work
 
@@ -134,8 +135,12 @@
   function paint(now) {
     const seconds = still.matches ? 0 : Date.now() / 1000;
     const drift = seconds * 0.05;
-    const to = colors[sky];
-    const from = change && colors[change.from];
+    const { now: tones, before: oldTones } = live ? live.palettes(colors) : { now: colors, before: colors };
+    const settled = live ? live.reach(now) : 1;
+    const to = tones[sky];
+    const from = change && tones[change.from];
+    const toOld = oldTones[sky];
+    const fromOld = change && oldTones[change.from];
     const reach = change ? ((now - change.start) / 900) ** 1.6 * Math.hypot(width, height) * 1.15 : 0;
     const glowSize = 130 / cell;
     const px = pointer.x / cell;
@@ -163,8 +168,8 @@
         }
         const grain = bayer[row + (x & 7)];
         const step = Math.max(0, Math.min(5, Math.floor(level + grain)));
-        let palette = to;
-        if (from && Math.hypot(x - change.x, y - change.y) + grain * 26 > reach) palette = from;
+        let palette = grain < settled ? to : toOld;
+        if (from && Math.hypot(x - change.x, y - change.y) + grain * 26 > reach) palette = grain < settled ? from : fromOld;
         pixels[y * width + x] = palette[step];
       }
     }
@@ -177,11 +182,12 @@
     };
     const isDay = (x, y) => !isNight(x, y);
     frontContext.clearRect(0, 0, width, height);
-    if (sky === 'day' || change) paintClouds(seconds, isDay);
+    if (sky === 'night' || change || live?.needsWords) findWords();
+    if (!live && (sky === 'day' || change)) paintClouds(seconds, isDay);
     if (flock) paintFlock(now, isDay);
     if (sky === 'night' || change) {
-      findWords();
-      for (const star of stars) {
+      const shown = live ? Math.round(stars.length * live.stars) : stars.length;
+      for (const star of stars.slice(0, shown)) {
         const x = Math.floor(star.x * width);
         const y = Math.floor(star.y * height);
         const pulse = still.matches ? 1 : Math.sin(seconds * star.beat + star.shift);
@@ -189,7 +195,7 @@
         dot(x, y, star.faint ? dim : bright);
         if (star.size && pulse > -0.2) plus(x, y, 1, dim);
       }
-      for (const star of placed) {
+      for (const star of shown ? placed : []) {
         const x = Math.floor(star[0] * width);
         const y = Math.floor(star[1] * height);
         if (!isNight(x, y) || covered(x, y)) continue;
@@ -212,6 +218,14 @@
         }
         if (head > width + tail) meteor = null;
       }
+    }
+    if (live) {
+      const sun = document.getElementById('moon')?.getBoundingClientRect();
+      live.paint({
+        now, seconds, width, height, cell, shapes: CLOUDS, widest: CLOUD_SPAN, dot, plus, isNight, covered,
+        grain: (x, y) => bayer[(y & 7) * 8 + (x & 7)],
+        over: (x, y, color) => paintOver(sun, x, y, color),
+      });
     }
     context.putImageData(image, 0, 0);
   }
@@ -256,7 +270,7 @@
       '.------------------------.',
     ],
   ].map((rows) => rows.flatMap((row, y) => [...row].flatMap((mark, x) => (cloudColors[mark]
-    ? [{ x, y, color: cloudColors[mark], packed: pack(rgb(cloudColors[mark])) }] : []))));
+    ? [{ x, y, shade: mark === '-', color: cloudColors[mark], packed: pack(rgb(cloudColors[mark])) }] : []))));
   const CLOUD_SPAN = 28; // a little more than the widest one
 
   function makeClouds() {
@@ -293,12 +307,16 @@
         const y = cloud.y + mark.y;
         if (!isDay(x, y)) continue;
         dot(x, y, mark.packed);
-        if (sun && x * cell > sun.left - cell * 2 && x * cell < sun.right + cell
-          && y * cell > sun.top - cell * 2 && y * cell < sun.bottom + cell) {
-          frontContext.fillStyle = mark.color;
-          frontContext.fillRect(x, y, 1, 1);
-        }
+        paintOver(sun, x, y, mark.color);
       }
+    }
+  }
+
+  function paintOver(sun, x, y, color) {
+    if (sun && x * cell > sun.left - cell * 2 && x * cell < sun.right + cell
+      && y * cell > sun.top - cell * 2 && y * cell < sun.bottom + cell) {
+      frontContext.fillStyle = color;
+      frontContext.fillRect(x, y, 1, 1);
     }
   }
 
@@ -368,14 +386,14 @@
       || Math.abs(pointer.toGlow - pointer.glow) > 0.01;
     const busy = change || (!still.matches && (moving || meteor || flock));
     if (still.matches && !busy) return;
-    if (now - last < (busy ? 30 : 110)) return;
+    if (now - last < (busy ? 30 : live?.pace ?? 110)) return;
     const pace = 1 - Math.exp(-Math.min(200, now - last) / 110);
     last = now;
     pointer.x += (pointer.toX - pointer.x) * pace;
     pointer.y += (pointer.toY - pointer.y) * pace;
     pointer.glow += (pointer.toGlow - pointer.glow) * pace;
     if (now > nextMeteor) {
-      if (sky === 'night') {
+      if (sky === 'night' && live?.dry !== false) {
         meteor = {
           way: Math.random() < 0.3 ? 1 : -1,
           y: height * Math.random() * 0.3,
@@ -386,7 +404,7 @@
       nextMeteor = now + 14_000 + Math.random() * 20_000;
     }
     if (now > nextFlock && !flock) {
-      if (sky === 'day' && !still.matches) flock = gatherFlock(now);
+      if (sky === 'day' && !still.matches && live?.dry !== false) flock = gatherFlock(now);
       nextFlock = now + 18_000 + Math.random() * 27_000;
     }
     if (change && now - change.start > 1000) {
@@ -433,6 +451,7 @@
       try { localStorage.removeItem('stars'); } catch { /* nothing was kept */ }
       paint(performance.now());
     },
+    repaint: () => paint(performance.now()),
     get placed() { return placed.length; },
   };
 
