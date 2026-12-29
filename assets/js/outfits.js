@@ -2,18 +2,21 @@ import {
   ACCESSORY_KINDS, FORMALITIES, PATTERNS, TYPES, VIBES, explain, pickOutfit, swapPiece,
 } from './outfit-picker.js';
 import { mainColors, pixelize } from './pixelize.js';
+import {
+  boxBetween, bounds, brush, copy, edge, erase,
+} from './retouch.js';
 import { tilt, turnsAround, turnsToTry } from './upright.js';
 import { PLACE, WEATHER_URL, readWeather } from './weather.js';
 
 const $ = (id) => document.getElementById(id);
 const service = $('outfits').dataset.service.replace(/\/$/, '');
 const TOKEN = 'outfits-token';
-const LABELS = { top: 'tops', bottom: 'bottoms', outerwear: 'outerwear', accessory: 'accessories', footwear: 'footwear' };
+const LABELS = { shirt: 'shirts', outerwear: 'outerwear', bottom: 'bottoms', accessory: 'accessories', footwear: 'footwear' };
 const MAX_DATA_URL = 1_850_000; // the service refuses anything over 1.9 MB
 
 let pieces = [];
 let weather = null;
-let shownType = 'top';
+let shownType = 'shirt';
 let outfit = [];
 
 function el(tag, props = {}, ...children) {
@@ -52,7 +55,8 @@ function show(view) {
   $('rack-view').hidden = view !== 'rack';
   $('outfit-view').hidden = view !== 'outfit';
   $('editor').hidden = view !== 'editor';
-  $('main-actions').hidden = view === 'editor';
+  $('pixels').hidden = view !== 'pixels';
+  $('main-actions').hidden = view === 'editor' || view === 'pixels';
   if (view === 'rack') renderRack();
 }
 
@@ -67,12 +71,14 @@ function showLocked() {
 
 async function openWardrobe() {
   say('opening…');
-  pieces = await (await call('/pieces')).json();
+  // Shirts and outerwear used to share one type, so those still need sorting.
+  pieces = (await (await call('/pieces')).json())
+    .map((piece) => (piece.type === 'top' ? { ...piece, type: 'shirt', unsorted: true } : piece));
   $('unlock').hidden = true;
   $('wardrobe').hidden = false;
   say();
   show('rack');
-  straighten();
+  tidy();
 }
 
 $('unlock').addEventListener('submit', async (event) => {
@@ -177,11 +183,16 @@ function turned(canvas, degrees) {
 
 // Done whenever a photo is shown, not when it is saved. The service keeps the
 // plain photo, so older pieces match too and the look can still change.
-async function asPixels(url, turn) {
-  const small = pixelize(pixelsOf(turned(await readPhotoUrl(url), turn)));
-  const canvas = el('canvas', { width: small.width, height: small.height });
-  canvas.getContext('2d').putImageData(new ImageData(small.data, small.width, small.height), 0, 0);
-  const large = el('canvas', { width: small.width * SHARP, height: small.height * SHARP });
+const asPixels = async (url, turn) => enlarged(asCanvas(pixelize(pixelsOf(turned(await readPhotoUrl(url), turn)))));
+
+function asCanvas({ data, width, height }) {
+  const canvas = el('canvas', { width, height });
+  canvas.getContext('2d').putImageData(new ImageData(data, width, height), 0, 0);
+  return canvas;
+}
+
+function enlarged(canvas) {
+  const large = el('canvas', { width: canvas.width * SHARP, height: canvas.height * SHARP });
   const context = large.getContext('2d');
   context.imageSmoothingEnabled = false;
   context.drawImage(canvas, 0, 0, large.width, large.height);
@@ -192,7 +203,9 @@ const storedPhoto = async (piece) => (await call(`/pieces/${piece.id}/photo`)).t
 
 function loadPhoto(img, piece) {
   if (!photos.has(piece.id)) {
-    const loading = storedPhoto(piece).then((url) => asPixels(url, piece.turn));
+    const loading = piece.drawing
+      ? readPhotoUrl(piece.drawing.image).then(enlarged)
+      : storedPhoto(piece).then((url) => asPixels(url, piece.turn));
     loading.catch(() => photos.delete(piece.id));
     photos.set(piece.id, loading);
   }
@@ -513,48 +526,41 @@ async function findTurn(url) {
   }
 }
 
-// Pieces saved before photos were turned get theirs worked out once, one by one.
-let straightening = false;
-async function straighten() {
-  if (straightening) return;
-  straightening = true;
+// Pieces saved before photos were turned, or before shirts and outerwear were
+// told apart, get that worked out once, one by one.
+const untidy = (piece) => piece.unsorted || typeof piece.turn !== 'number';
+let tidying = false;
+async function tidy() {
+  if (tidying) return;
+  tidying = true;
   try {
-    for (const piece of pieces.filter((one) => typeof one.turn !== 'number')) {
-      const turn = await findTurn(await storedPhoto(piece));
-      if (turn === null) break; // it won't go better for the next one
-      const latest = pieces.find((one) => one.id === piece.id); // it may have been edited or deleted meanwhile
-      if (!latest || typeof latest.turn === 'number') continue;
-      const saved = await (await call(`/pieces/${latest.id}`, { method: 'PUT', json: { ...latest, turn } })).json();
+    for (const { id, unsorted, turn: known } of pieces.filter(untidy)) {
+      const photo = await storedPhoto({ id });
+      const turn = known ?? await findTurn(photo);
+      const { tags } = unsorted ? await recognize(photo) : { tags: {} };
+      if (turn === null || !tags) break; // it won't go better for the next one
+      const piece = pieces.find((one) => one.id === id); // it may have been edited or deleted meanwhile
+      if (!piece || !untidy(piece) || editing?.piece?.id === id) continue;
+      const type = unsorted && tags.type === 'outerwear' ? 'outerwear' : piece.type;
+      const saved = await (await call(`/pieces/${id}`, { method: 'PUT', json: { ...piece, turn, type } })).json();
       if (saved.turn !== turn) break; // a service from before this can't keep it
-      setTurn(piece.id, turn);
+      // Changed in place, since the outfit on show may hold it too.
+      Object.assign(piece, { turn, type, unsorted: false });
+      if (turn !== known) photos.delete(id);
+      if (!$('rack-view').hidden) renderRack();
     }
   } catch (error) {
-    console.warn('turning upright stopped:', error);
+    console.warn('tidying stopped:', error);
   }
-  straightening = false;
-}
-
-// Changes the piece in place, since the outfit on show may hold it too.
-function setTurn(id, turn) {
-  const piece = pieces.find((one) => one.id === id);
-  if (!piece) return;
-  piece.turn = turn;
-  photos.delete(id);
-  const img = rack.querySelector(`[data-id="${id}"] img`);
-  if (img) loadPhoto(img, piece);
-  if (editing?.piece?.id === id && typeof editing.turn !== 'number') {
-    editing.turn = turn;
-    showTurn();
-    loadPhoto($('editor-photo'), piece);
-  }
+  tidying = false;
 }
 
 /* adding and editing */
 
 const BLANK = {
-  name: '', type: 'top', formality: 'casual', colors: ['#808080'], pattern: 'solid', vibes: [], warmth: 3, rainOk: false, accessoryKind: 'other',
+  name: '', type: 'shirt', formality: 'casual', colors: ['#808080'], pattern: 'solid', vibes: [], warmth: 3, rainOk: false, accessoryKind: 'other',
 };
-let editing = null; // { piece, turn } for one already saved, { photo, turn } for a new one
+let editing = null; // { piece, turn, drawing } for one already saved, { photo, turn, drawing } for a new one
 let queue = [];
 let queued = 0;
 
@@ -610,15 +616,17 @@ function readEditor() {
     rainOk: data.has('rainOk'),
     accessoryKind: data.get('accessoryKind'),
     turn: editing.turn,
+    drawing: editing.drawing,
   };
 }
 
 function edit(piece) {
-  editing = { piece, turn: piece.turn };
+  editing = { piece, turn: piece.turn, drawing: piece.drawing };
   fillEditor(piece);
   $('editor-photo').removeAttribute('src');
   $('editor-photo').className = '';
   loadPhoto($('editor-photo'), piece);
+  $('open-pixels').disabled = false;
   $('save').disabled = false;
   $('refill').hidden = false;
   $('refill').disabled = false;
@@ -644,6 +652,7 @@ async function addNext() {
   img.removeAttribute('src');
   img.className = 'working';
   $('editor-fields').replaceChildren();
+  $('open-pixels').disabled = true;
   $('save').disabled = true;
   $('refill').hidden = true;
   $('turn-field').hidden = true;
@@ -670,6 +679,7 @@ async function addNext() {
     $('refill').hidden = false;
     $('refill').disabled = false;
     showTurn();
+    $('open-pixels').disabled = false;
     $('save').disabled = false;
     const problems = [];
     if (!cut) problems.push("the background couldn't be removed, so this is the whole photo");
@@ -697,8 +707,9 @@ function finishEditing() {
 
 $('cancel').addEventListener('click', finishEditing);
 
+// Turning redraws the photo, which would lose anything changed by hand.
 function showTurn() {
-  $('turn-field').hidden = false;
+  $('turn-field').hidden = Boolean(editing.drawing);
   $('turn').value = editing.turn || 0;
 }
 
@@ -715,6 +726,197 @@ $('turn').addEventListener('input', async () => {
   } catch (error) {
     if (editing === current) say(error.message);
   }
+});
+
+/* changing the picture by hand */
+
+const stage = $('pixels-stage');
+let tool = 'erase';
+let retouching = null; // { photo, source, box, picture, untouched, past }
+let stroke = null; // { from, last } while the pointer is down
+
+// The photo stays as it is. What is kept is the finished picture, and the box
+// of the turned photo it was drawn from so a later crop can redraw the detail.
+const wholePhoto = (photo) => ({
+  source: photo, box: [0, 0, photo.width, photo.height], picture: pixelize(pixelsOf(photo)), untouched: true,
+});
+
+$('open-pixels').addEventListener('click', async () => {
+  const current = editing;
+  try {
+    current.photo ||= await storedPhoto(current.piece);
+    const photo = turned(await readPhotoUrl(current.photo), current.turn);
+    const { drawing } = current;
+    const start = drawing ? {
+      source: draw(photo, drawing.box[2], drawing.box[3], drawing.box),
+      box: drawing.box,
+      picture: pixelsOf(await readPhotoUrl(drawing.image)),
+      untouched: false,
+    } : wholePhoto(photo);
+    if (editing !== current || $('editor').hidden) return;
+    retouching = { photo, ...start, past: [] };
+    say();
+    show('pixels');
+    pickTool('erase');
+    showPicture();
+  } catch (error) {
+    if (editing === current) say(error.message);
+  }
+});
+
+function pickTool(name) {
+  tool = name;
+  for (const button of document.querySelectorAll('[data-tool]')) button.setAttribute('aria-pressed', button.dataset.tool === tool);
+  $('brush-field').hidden = tool !== 'erase';
+  $('pixels-box').hidden = true;
+}
+
+function showPicture() {
+  const { picture, past, untouched } = retouching;
+  const canvas = $('pixels-canvas');
+  const scale = Math.max(2, Math.floor(Math.min($('pixels').clientWidth / picture.width, 480 / picture.height, 16)));
+  canvas.width = picture.width;
+  canvas.height = picture.height;
+  canvas.getContext('2d').drawImage(asCanvas(picture), 0, 0);
+  stage.style.setProperty('--pixel', `${scale}px`);
+  stage.style.width = `${picture.width * scale}px`;
+  stage.style.height = `${picture.height * scale}px`;
+  $('pixels-undo').disabled = !past.length;
+  $('pixels-reset').disabled = untouched;
+}
+
+function remember() {
+  const { source, box, picture, untouched, past } = retouching;
+  past.push({ source, box, picture: copy(picture), untouched });
+}
+
+// Cuts the photo down to some pixels of the picture and redraws it, so what is
+// left has pixels the same size as every other piece.
+function cropTo([left, top, width, height]) {
+  const { source, box, picture } = retouching;
+  const across = (x) => edge(x, picture.width, source.width);
+  const down = (y) => edge(y, picture.height, source.height);
+  const cut = draw(source, source.width, source.height);
+  const context = cut.getContext('2d');
+  for (let y = 0; y < picture.height; y++) {
+    for (let x = 0; x < picture.width; x++) {
+      if (picture.data[(y * picture.width + x) * 4 + 3]) continue;
+      context.clearRect(across(x), down(y), across(x + 1) - across(x), down(y + 1) - down(y));
+    }
+  }
+  const part = [across(left), down(top), across(left + width) - across(left), down(top + height) - down(top)];
+  retouching.source = draw(cut, part[2], part[3], part);
+  retouching.box = [box[0] + part[0], box[1] + part[1], part[2], part[3]];
+  retouching.picture = pixelize(pixelsOf(retouching.source));
+}
+
+function pixelAt(event) {
+  const { left, top, width, height } = stage.getBoundingClientRect();
+  const { picture } = retouching;
+  const within = (at, count) => Math.min(count - 1, Math.max(0, Math.floor(at * count)));
+  return [within((event.clientX - left) / width, picture.width), within((event.clientY - top) / height, picture.height)];
+}
+
+function outline([left, top, width, height]) {
+  const box = $('pixels-box');
+  box.hidden = false;
+  for (const [side, value] of Object.entries({ left, top, width, height })) box.style[side] = `calc(${value} * var(--pixel))`;
+}
+
+const brushSize = () => Number($('brush').value);
+
+stage.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0 || stroke) return;
+  event.preventDefault();
+  stage.setPointerCapture(event.pointerId);
+  const at = pixelAt(event);
+  stroke = { from: at, last: at };
+  if (tool === 'erase') remember();
+  draws(at);
+});
+
+stage.addEventListener('pointermove', (event) => {
+  const at = pixelAt(event);
+  if (stroke) draws(at);
+  else if (tool === 'erase') outline(brush(at, brushSize()));
+});
+
+function draws(at) {
+  if (tool === 'crop') {
+    outline(boxBetween(stroke.from, at));
+  } else {
+    erase(retouching.picture, stroke.last, at, brushSize());
+    retouching.untouched = false;
+    outline(brush(at, brushSize()));
+    showPicture();
+  }
+  stroke.last = at;
+}
+
+stage.addEventListener('pointerup', () => {
+  if (!stroke) return;
+  const box = boxBetween(stroke.from, stroke.last);
+  stroke = null;
+  if (tool !== 'crop') return;
+  $('pixels-box').hidden = true;
+  if (box[2] < 3 || box[3] < 3) return; // a tap, not a drag
+  const drawn = bounds(retouching.picture, box);
+  if (!drawn) return;
+  remember();
+  cropTo(drawn);
+  retouching.untouched = false;
+  showPicture();
+});
+
+stage.addEventListener('pointercancel', () => {
+  stroke = null;
+  $('pixels-box').hidden = true;
+});
+stage.addEventListener('pointerleave', () => { if (!stroke) $('pixels-box').hidden = true; });
+
+for (const button of document.querySelectorAll('[data-tool]')) button.addEventListener('click', () => pickTool(button.dataset.tool));
+
+$('pixels-undo').addEventListener('click', () => {
+  Object.assign(retouching, retouching.past.pop());
+  say();
+  showPicture();
+});
+
+$('pixels-reset').addEventListener('click', () => {
+  remember();
+  Object.assign(retouching, wholePhoto(retouching.photo));
+  say();
+  showPicture();
+});
+
+function closePixels() {
+  retouching = null;
+  show('editor');
+}
+
+$('pixels-cancel').addEventListener('click', () => {
+  say();
+  closePixels();
+});
+
+$('pixels-done').addEventListener('click', () => {
+  if (retouching.past.length) {
+    const drawn = bounds(retouching.picture);
+    if (!drawn) {
+      say('nothing is left of it, so undo something or start over.');
+      return;
+    }
+    const { width, height } = retouching.picture;
+    if (drawn[2] < width || drawn[3] < height) cropTo(drawn); // no empty edges, so it hangs and stands like the rest
+    const canvas = asCanvas(retouching.picture);
+    editing.drawing = retouching.untouched ? null : { image: canvas.toDataURL(), box: retouching.box };
+    editing.turn ??= 0;
+    editing.pixels = enlarged(canvas);
+    $('editor-photo').src = editing.pixels;
+    showTurn();
+    say('save to keep this picture.');
+  }
+  closePixels();
 });
 
 // For pieces saved without details, or another try when the first one failed.
