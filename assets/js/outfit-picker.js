@@ -1,7 +1,7 @@
 // Chooses outfits from the wardrobe. No page or network code in here, so the
 // rules can be tested on their own: node --test tests/*.mjs
 
-export const TYPES = ['top', 'bottom', 'outerwear', 'accessory', 'footwear'];
+export const TYPES = ['shirt', 'outerwear', 'bottom', 'accessory', 'footwear'];
 export const FORMALITIES = ['casual', 'semiformal', 'formal'];
 export const PATTERNS = ['solid', 'subtle', 'bold'];
 export const VIBES = ['minimal', 'classic', 'preppy', 'streetwear', 'sporty', 'workwear', 'edgy', 'bohemian'];
@@ -73,7 +73,10 @@ export function formalityAgrees(pieces) {
   return Math.max(...levels) - Math.min(...levels) <= 1;
 }
 
-export const needsOuterwear = (weather) => weather.feelsLike < 60 || weather.raining || weather.windy;
+const WARM = 68; // from here up nothing goes over the shirt, whatever the sky does
+const REALLY_COLD = 40; // below this a second layer may
+
+export const needsOuterwear = (weather) => weather.feelsLike < WARM;
 
 // 5 at 40°F and below, down to 1 at 80°F and above.
 const idealWarmth = (feelsLike) => clamp(5 - (feelsLike - 40) / 10, 1, 5);
@@ -83,7 +86,7 @@ const idealWarmth = (feelsLike) => clamp(5 - (feelsLike - 40) / 10, 1, 5);
 function misfit(piece, { feelsLike, raining }) {
   if (piece.type === 'accessory') return 0; // these have rules of their own
   const gap = piece.warmth - idealWarmth(feelsLike);
-  const tooWarm = piece.type === 'top' || piece.type === 'outerwear' ? 1.5 : 2;
+  const tooWarm = piece.type === 'shirt' || piece.type === 'outerwear' ? 1.5 : 2;
   const ruined = raining && !piece.rainOk && (piece.type === 'footwear' || piece.type === 'outerwear');
   return Math.max(0, gap - tooWarm, -gap - 2) + (ruined ? 2 : 0);
 }
@@ -144,6 +147,18 @@ function pickNearBest(ranked, random) {
   return close.find((_, i) => (at -= weights[i]) <= 0) || close[0];
 }
 
+/* a second layer */
+
+// One goes under the other, so they can't be equally heavy.
+function layerOptions(outfit, outerwear, context) {
+  const worn = outfit.find((piece) => piece.type === 'outerwear');
+  if (!worn) return [];
+  return outerwear
+    .filter((piece) => piece.warmth !== worn.warmth && formalityAgrees([...outfit, piece]))
+    .map((piece) => ({ piece, score: score([...outfit, piece], context) }))
+    .sort((a, b) => b.score - a.score);
+}
+
 /* accessories */
 
 const WEATHER_ACCESSORIES = {
@@ -154,6 +169,10 @@ const WEATHER_ACCESSORIES = {
   sunglasses: (weather) => weather.sunny,
 };
 
+// Shares the outfit's main vibe, if it has one, and doesn't clash with its colors.
+const goesWith = (outfit, piece) => vibeScore([...outfit, piece]) >= vibeScore(outfit)
+  && colorScore([...outfit, piece]) >= colorScore(outfit);
+
 function accessoryOptions(outfit, accessories, context) {
   const taken = new Set(outfit.map((piece) => piece.accessoryKind));
   if (taken.has('hat')) taken.add('beanie');
@@ -162,7 +181,7 @@ function accessoryOptions(outfit, accessories, context) {
 
   return accessories
     .filter((piece) => {
-      if (taken.has(piece.accessoryKind) || !formalityAgrees([...outfit, piece])) return false;
+      if (taken.has(piece.accessoryKind) || !formalityAgrees([...outfit, piece]) || !goesWith(outfit, piece)) return false;
       if (piece.accessoryKind === 'tie') return outfit.every((other) => other.type === 'accessory' || level(other) >= 1);
       const wanted = WEATHER_ACCESSORIES[piece.accessoryKind];
       return !wanted || wanted(context.weather);
@@ -187,13 +206,14 @@ function addAccessories(outfit, accessories, context, random) {
 
 /* choosing */
 
-const PLURAL = { top: 'tops', bottom: 'bottoms', outerwear: 'outerwear', footwear: 'footwear' };
+const PLURAL = { shirt: 'shirts', bottom: 'bottoms', outerwear: 'outerwear', footwear: 'footwear' };
 
 // options:
 //   weather   { feelsLike, raining, snowing, windy, sunny }, or null if unknown
 //   formality, vibe   optional wishes
 //   keep      pieces that must stay (used when swapping one piece)
 //   avoid     ids not to use
+//   onlySlots    leave out a second layer and new accessories
 //   anyWeather   ignore the weather when narrowing down, though it still counts
 // Returns { pieces, notes }. pieces is empty when no outfit can be made.
 export function pickOutfit(wardrobe, options = {}) {
@@ -204,7 +224,7 @@ export function pickOutfit(wardrobe, options = {}) {
   const usable = wardrobe.filter((piece) => !avoid.includes(piece.id));
   const notes = [];
 
-  const slots = ['top', 'bottom', 'footwear'];
+  const slots = ['shirt', 'bottom', 'footwear'];
   if (needsOuterwear(weather) || kept.has('outerwear')) slots.push('outerwear');
 
   const candidates = [];
@@ -255,8 +275,12 @@ export function pickOutfit(wardrobe, options = {}) {
 
   const keptAccessories = keep.filter((piece) => piece.type === 'accessory');
   const base = [...pickNearBest(ranked, random).pieces, ...keptAccessories];
+  if (weather.feelsLike < REALLY_COLD && !options.onlySlots) {
+    const layers = layerOptions(base, usable.filter((piece) => piece.type === 'outerwear' && !base.includes(piece)), context);
+    if (layers.length) base.push(pickNearBest(layers, random).piece);
+  }
   const accessories = usable.filter((piece) => piece.type === 'accessory' && !keptAccessories.includes(piece));
-  const pieces = options.fixedAccessories ? base : addAccessories(base, accessories, context, random);
+  const pieces = options.onlySlots ? base : addAccessories(base, accessories, context, random);
 
   if (formality && !pieces.some((piece) => piece.formality === formality)) notes.push(`nothing ${formality} fit`);
   if (vibe && !pieces.some((piece) => piece.vibes.includes(vibe))) notes.push(`nothing ${vibe} fit`);
@@ -267,15 +291,16 @@ export function pickOutfit(wardrobe, options = {}) {
 export function swapPiece(wardrobe, outfit, piece, options = {}) {
   const rest = outfit.filter((other) => other !== piece);
   const avoid = [...(options.avoid || []), piece.id];
-  if (piece.type === 'accessory') {
+  const isLayer = piece.type === 'outerwear' && rest.some((other) => other.type === 'outerwear');
+  if (piece.type === 'accessory' || isLayer) {
     const { random = Math.random, now = Date.now() } = options;
     const context = { ...options, weather: options.weather || MILD, now };
-    const others = wardrobe.filter((other) => other.type === 'accessory' && !avoid.includes(other.id) && !rest.includes(other));
-    const found = accessoryOptions(rest, others, context);
-    if (!found.length) return { pieces: outfit, notes: ['no other accessory suits this outfit'] };
+    const others = wardrobe.filter((other) => other.type === piece.type && !avoid.includes(other.id) && !rest.includes(other));
+    const found = (isLayer ? layerOptions : accessoryOptions)(rest, others, context);
+    if (!found.length) return { pieces: outfit, notes: [`no other ${isLayer ? 'layer' : 'accessory'} suits this outfit`] };
     return { pieces: outfit.map((other) => (other === piece ? pickNearBest(found, random).piece : other)), notes: [] };
   }
-  const result = pickOutfit(wardrobe, { ...options, keep: rest, avoid, fixedAccessories: true });
+  const result = pickOutfit(wardrobe, { ...options, keep: rest, avoid, onlySlots: true });
   const replacement = result.pieces.find((other) => other.type === piece.type);
   if (!replacement) return { pieces: outfit, notes: result.notes };
   return { pieces: outfit.map((other) => (other === piece ? replacement : other)), notes: result.notes };
@@ -285,11 +310,12 @@ export function swapPiece(wardrobe, outfit, piece, options = {}) {
 export function explain(pieces, weather) {
   const parts = [];
   if (weather) {
-    const coat = pieces.find((piece) => piece.type === 'outerwear');
+    const [coat, under] = pieces.filter((piece) => piece.type === 'outerwear').sort((a, b) => b.warmth - a.warmth);
+    const take = under ? `wear the ${under.name} under the ${coat.name}` : `take the ${coat?.name}`;
     const feels = `it feels like ${Math.round(weather.feelsLike)}°`;
-    if (coat && weather.raining) parts.push(`it's ${weather.snowing ? 'snowing' : 'raining'}, so take the ${coat.name}`);
-    else if (coat && weather.feelsLike < 60) parts.push(`${feels}, so take the ${coat.name}`);
-    else if (coat && weather.windy) parts.push(`it's windy, so take the ${coat.name}`);
+    if (coat && weather.raining) parts.push(`it's ${weather.snowing ? 'snowing' : 'raining'}, so ${take}`);
+    else if (coat && weather.windy && weather.feelsLike >= 60) parts.push(`it's windy, so ${take}`);
+    else if (coat && needsOuterwear(weather)) parts.push(`${feels}, so ${take}`);
     else if (!coat && !needsOuterwear(weather)) parts.push(`${feels}, so no jacket needed`);
   }
   const accents = pieces.filter((piece) => !isNeutral(piece.colors[0]));

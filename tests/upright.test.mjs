@@ -36,6 +36,6 @@ test('tries every quarter turn, levelled too when crooked', () => {
 });
 
 test('the service keeps a turn, and knows when there is none', () => {
-  const turn = (value) => cleanTags({ type: 'top', turn: value }).turn;
+  const turn = (value) => cleanTags({ type: 'shirt', turn: value }).turn;
   assert.deepEqual([0, 90, -20, 450, undefined, null, '90', NaN].map(turn), [0, 90, 340, 90, null, null, null, null]);
 });

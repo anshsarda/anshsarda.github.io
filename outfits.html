@@ -39,7 +39,8 @@ noindex: true
     </section>
 
     <form class="editor" id="editor" hidden>
-      <div class="editor-photo"><img id="editor-photo" alt="">
+      <div class="editor-photo">
+        <button type="button" id="open-pixels" aria-label="crop or erase parts of the picture" title="crop or erase"><img id="editor-photo" alt=""></button>
         <label id="turn-field">turn <input type="range" id="turn" min="0" max="355" step="5"></label>
       </div>
       <div class="editor-fields" id="editor-fields"></div>
@@ -50,6 +51,21 @@ noindex: true
         <button type="button" class="quiet" id="delete">delete</button>
       </div>
     </form>
+
+    <section class="pixels" id="pixels" aria-label="crop or erase" hidden>
+      <div class="actions" role="group" aria-label="tool">
+        <button type="button" class="quiet" data-tool="erase">erase</button>
+        <button type="button" class="quiet" data-tool="crop">crop</button>
+        <label id="brush-field">size <input type="range" id="brush" min="1" max="8" value="1"></label>
+      </div>
+      <div class="pixels-stage" id="pixels-stage"><canvas id="pixels-canvas"></canvas><div class="pixels-box" id="pixels-box" hidden></div></div>
+      <div class="actions">
+        <button type="button" id="pixels-done">done</button>
+        <button type="button" class="quiet" id="pixels-undo">undo</button>
+        <button type="button" class="quiet" id="pixels-reset">start over</button>
+        <button type="button" class="quiet" id="pixels-cancel">cancel</button>
+      </div>
+    </section>
 
     <div class="actions main-actions" id="main-actions">
       <button type="button" id="select">select</button>

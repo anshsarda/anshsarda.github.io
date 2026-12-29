@@ -162,7 +162,7 @@ async function addPiece(request, env) {
 }
 
 async function editPiece(id, request, env) {
-  const tags = cleanTags(await readJson(request));
+  const tags = cleanTags(await readJson(request, 60_000)); // room for a drawing
   if (!tags) throw new HttpError(400, 'choose what kind of piece this is');
   const row = await env.DB.prepare('UPDATE pieces SET tags = ? WHERE id = ? RETURNING *')
     .bind(JSON.stringify(tags), id).first();

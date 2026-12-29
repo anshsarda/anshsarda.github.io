@@ -5,6 +5,16 @@ import {
 // Degrees clockwise, or null while nobody has worked out which way is up.
 const cleanTurn = (turn) => (typeof turn === 'number' && Number.isFinite(turn) ? ((Math.round(turn) % 360) + 360) % 360 : null);
 
+// The picture as changed by hand, and the part of the photo it was drawn from.
+function cleanDrawing(drawing) {
+  const { image, box } = drawing || {};
+  if (typeof image !== 'string' || image.length > MAX_DRAWING || !PNG.test(image)) return null;
+  if (!Array.isArray(box) || box.length !== 4 || !box.every((n) => Number.isInteger(n) && n >= 0 && n < 5000)) return null;
+  return { image, box };
+}
+
+const MAX_DRAWING = 40_000;
+const PNG = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/;
 const HEX = /^#[0-9a-f]{6}$/i;
 
 const oneOf = (list, value, fallback) => (list.includes(value) ? value : fallback);
@@ -30,6 +40,7 @@ export function cleanTags(raw) {
     warmth: warmth >= 1 && warmth <= 5 ? warmth : 3,
     rainOk: raw.rainOk === true,
     turn: cleanTurn(raw.turn),
+    drawing: cleanDrawing(raw.drawing),
     accessoryKind: raw.type === 'accessory' ? oneOf(ACCESSORY_KINDS, raw.accessoryKind, 'other') : 'none',
   };
 }
@@ -61,7 +72,8 @@ export const TAG_SCHEMA = {
 
 export const TAG_PROMPT = `Describe the one main piece of clothing in this photo for a wardrobe catalogue.
 Ignore the background, hangers and anyone wearing it. Judge colors as they would look in neutral daylight.
-Sweaters, hoodies and shirts are tops; jackets, coats and blazers are outerwear.
+Shirts are worn on their own: t-shirts, button-ups, polos, tanks and blouses.
+Outerwear goes over a shirt: sweaters, hoodies, cardigans, vests, blazers, jackets and coats.
 Formality: casual is everyday wear, semiformal suits a nice dinner or an office, formal belongs with a suit.`;
 
 export const UPRIGHT_SCHEMA = {
@@ -73,7 +85,7 @@ export const UPRIGHT_SCHEMA = {
 
 export const UPRIGHT_PROMPT = `This sheet shows one piece of clothing turned different ways, with a number above each.
 Which one sits upright and level, the way a shop catalogue would show it?
-Tops, coats and dresses: collar up, hem down. Trousers, shorts and skirts: waistband up. Hats: crown up.
+Shirts, coats and dresses: collar up, hem down. Trousers, shorts and skirts: waistband up. Hats: crown up.
 Shoes seen from the side: soles down and flat, as if standing on the ground. Shoes seen from above or below: toes up.
 Bags: handles up. Anything else: the way it is worn or held.
 If two are close, choose the one that is most level.`;
